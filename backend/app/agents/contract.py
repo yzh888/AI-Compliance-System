@@ -26,6 +26,7 @@ CHECKLIST = {
     "C03": "INCONSISTENT: the same trigger (e.g. an invoice) has different deadlines with no stated precedence.",
 }
 
+# TODO(Xinyu): tune EXTRACT_SYSTEM and CHECK_SYSTEM with a real model on both demo contracts.
 EXTRACT_SYSTEM = """You are the Contract Agent of a small-business compliance system.
 Extract these clause types from the supplier contract: parties, payment, term, termination,
 confidentiality, obligations. For each return {clause_type, status, value, section, quote}.
@@ -83,6 +84,7 @@ class ContractAgent(AIWorker, ContractReviewPort):
             else:
                 limitations.append("F3 policy comparison was not performed.")
 
+            # TODO(Xinyu): expose task.result.clauses to the UI (GET /api/contract-tasks/{task_id}).
             task.result = ReviewResult(document_id=document_id, clauses=clauses, issues=issues,
                                        limitations=limitations)
             self._move(task, TaskStatus.COMPLETED, case_id,

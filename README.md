@@ -92,5 +92,7 @@ frontend/          React + TypeScript + Vite
 docs/              architecture and traceability, agile process
 ```
 
+**Team members: start with [docs/team-guide.md](docs/team-guide.md)** — what's built and what each of us finishes.
+
 See [docs/architecture.md](docs/architecture.md) for how each Stage 1 model maps to code and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the team workflow.

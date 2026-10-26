@@ -7,6 +7,7 @@ from html import escape
 from ..models.case import AssessmentCase, BusinessProfile
 
 
+# TODO(Sharon): polish this report or generate a real PDF (e.g. reportlab); released cases only.
 def render_report(case: AssessmentCase, profile: BusinessProfile) -> str:
     ra = case.risk_assessment
     by_id = {f.finding_id: f for f in case.findings}

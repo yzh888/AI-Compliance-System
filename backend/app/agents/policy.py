@@ -35,6 +35,7 @@ TOPIC_KEYWORDS = {
     "consumer law": ["gift card", "refund", "consumer guarantee", "total price"],
 }
 
+# TODO(Zihao): tune EXTRACT_SYSTEM, IMPACT_SYSTEM and SUGGEST_SYSTEM with a real model.
 EXTRACT_SYSTEM = """You are the Policy Agent of a small-business compliance system. From one official
 regulatory bulletin, extract each new or amended rule as {title, clause, version, effective_date
 (YYYY-MM-DD or null), quotation (verbatim sentence from the bulletin), topic (one of: casual pay,
@@ -81,6 +82,12 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         store.cycles[cycle.cycle_id] = cycle
         self.emit(case_id, "CycleStarted", f"Monitoring cycle for {profile.name}")
 
+        # UC P02 A2: assessments that failed last cycle went back to Detected; retry them first.
+        for change in [c for c in store.changes.values()
+                       if c.business_id == business_id and c.status == ChangeStatus.DETECTED]:
+            self.emit(case_id, "Retrying", f"{change.title}: assessment failed last cycle")
+            await self._screen_and_assess(change, profile, cycle, case_id)
+
         for source in self._sources_for(profile):
             try:
                 bulletins = await self.feed.fetch_updates(source.source_id, None)
@@ -108,6 +115,7 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         return [s for s in store.sources.values()
                 if s.jurisdiction in ("Cth", profile.state) and s.state != SourceState.SUSPENDED]
 
+    # TODO(Zihao): notify the operator in the UI when a source becomes Suspended.
     def _mark_unreachable(self, source: RegulatorySource, cycle: MonitoringCycle, reason: str) -> None:
         source.consecutive_failures += 1
         source.state = SourceState.SUSPENDED if source.consecutive_failures >= MAX_FAILURES else SourceState.UNREACHABLE

@@ -22,6 +22,7 @@ from ..models.scan import ScanStatus, WebScanTask
 from ..services.store import store
 from .base import AIWorker, ContractReviewPort, PolicyMonitorPort, ProfileProvider, RiskAssessmentPort, WebScanPort
 
+# TODO(Yusi): tune PLAN_SYSTEM and BRIEFING_SYSTEM with a real model (see docs/team-guide.md).
 PLAN_SYSTEM = """You are the Compliance Manager of an AI compliance team for a small business.
 Specialists: contract (reviews supplier contracts), cyber (scans an authorised website for TLS,
 consent and privacy-notice issues), policy (regulatory changes relevant to the business).
@@ -63,6 +64,7 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
         self._start(case)
         return case
 
+    # TODO(Yusi): let the owner attach documents here too when the reviewer requests more information.
     def provide_information(self, case_id: str, profile_updates: dict[str, Any],
                             document_ids: list[str] | None, website: str | None) -> AssessmentCase:
         case = store.cases[case_id]
@@ -249,6 +251,7 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
 
     # ---- step 7 / 7a ---------------------------------------------------
     def _review_reasons(self, case: AssessmentCase) -> list[str]:
+        # TODO(Yusi): add "conflicting findings" (UC-01 7a), e.g. Policy UP_TO_DATE vs Contract POLICY_MISMATCH.
         reasons = []
         ra = case.risk_assessment
         if ra is None or ra.failure_reason:
