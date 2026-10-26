@@ -63,19 +63,23 @@ cd backend && ../.venv/Scripts/python -m pytest -q
 ## Demo script (about 5 minutes)
 
 1. **Dashboard**: the five agents and their roles.
-2. **New assessment**: Harbour Bean Café, coffee supply contract, `demo://harbourbean`, then Submit.
+2. **New assessment**: Harbour Bean Café, both supplier contracts (coffee + cleaning), `demo://harbourbean`, then Submit.
 3. **Case page**: watch the live activity stream (Server-Sent Events):
    - the Manager's LLM plan with a reason per agent (decision-making);
    - Policy Agent: relevant award change kept; WA mining and 20+ employee rules discarded with reasons (perception);
    - Contract Agent: C01 missing termination, C02 "promptly", C03 30 vs 60 days, F3 conflict with the Payment Times rule;
    - Cybersecurity Agent: trackers without consent, privacy notice gaps;
    - Risk Agent ranks by severity then ease; the Manager escalates (legally sensitive, high impact).
+   - **Ranked risks** tab: the severity × effort matrix and the equal-priority notes;
+   - **Findings & sources** tab: the clauses each contract yielded (the cleaning contract is clean, which is
+     still not a compliance certificate) and what the website scanner actually observed.
 4. **LLM trace** tab: every prompt, input and output, with latency.
 5. Approve as the reviewer, so the case is **Released**, then Export PDF report (R3).
 6. **Koala Threads** with `demo://koalathreads`: the Manager asks for a missing privacy contact (A1);
    provide it, and the expired certificate raises an **urgent** W01.
 7. Try `https://google.com` as the website: the scanner refuses an unverified domain (NFR S01).
-8. **Policy monitor**: tick "Simulate outage" on OAIC and run the cycle three times: Unreachable, then Suspended.
+8. **Policy monitor**: tick "Simulate outage" on OAIC and run the cycle three times: Unreachable, then
+   Suspended, with a red operator notice. Upload an internal policy (.docx/.pdf works) to see it used next cycle.
 
 ## Repository layout
 
