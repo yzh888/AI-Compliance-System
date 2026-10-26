@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,6 +19,7 @@ from .config import BACKEND_DIR, settings
 from .models.case import AssessmentCase, AssessmentRequest, CaseStatus, Document, ReviewDecision
 from .models.policy import SourceState
 from .services.events import event_bus
+from .services.ingestion import UnreadableDocument, extract_text
 from .services.regulatory_feed import regulatory_feed
 from .services.report import render_report
 from .services.scheduler import policy_cycle_loop
@@ -40,9 +41,19 @@ app = FastAPI(title="AI Small Business Compliance System", version="0.1.0", life
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
 
 
+def _raw_result(ref: str | None) -> dict[str, Any] | None:
+    """The specialist's own result object behind a SourceOutcome (contract clauses, scan observation, cycle)."""
+    for table in (store.contract_tasks, store.scan_tasks, store.cycles):
+        if ref in table:
+            return table[ref].model_dump(mode="json")
+    return None
+
+
 def _case_view(case: AssessmentCase) -> dict[str, Any]:
     data = case.model_dump(mode="json")
     data["findings"] = [f.model_dump(mode="json") for f in case.findings]
+    for outcome in data["outcomes"]:
+        outcome["raw"] = _raw_result(outcome.get("raw_result_ref"))
     data["business_name"] = store.profiles[case.request.business_id].name
     return data
 
@@ -105,6 +116,19 @@ def upload_document(business_id: str, body: NewDocument):
     doc = Document(business_id=business_id, **body.model_dump())
     store.documents[doc.document_id] = doc
     return doc.model_dump(exclude={"text"})
+
+
+@app.post("/api/businesses/{business_id}/documents/file", status_code=201)
+async def upload_document_file(business_id: str, file: UploadFile = File(...), doc_type: str = Form("contract")):
+    """Upload .txt/.md/.docx/.pdf; the ingestion service converts it to plain text."""
+    get_business(business_id)
+    try:
+        text = extract_text(file.filename or "upload.txt", await file.read())
+    except UnreadableDocument as exc:
+        raise HTTPException(422, str(exc)) from exc
+    doc = Document(business_id=business_id, filename=file.filename, doc_type=doc_type, text=text)
+    store.documents[doc.document_id] = doc
+    return doc.model_dump(exclude={"text"}) | {"words": len(text.split())}
 
 
 @app.get("/api/documents/{document_id}")
@@ -198,6 +222,18 @@ def case_report(case_id: str):
     if case.status != CaseStatus.RELEASED:
         raise HTTPException(409, "only released results can be exported")
     return render_report(case, store.profiles[case.request.business_id])
+
+
+@app.get("/api/notifications")
+def notifications():
+    return store.notifications[:20]
+
+
+@app.post("/api/notifications/read")
+def mark_notifications_read():
+    for n in store.notifications:
+        n["read"] = True
+    return {"ok": True}
 
 
 # ---- Policy Agent (UC P01 / P02) ---------------------------------------------

@@ -17,7 +17,7 @@ from ..models.case import (AssessmentCase, AssessmentRequest, BusinessProfile, C
                            ReviewDecision, ReviewDecisionType)
 from ..models.common import Evidence, Finding, FindingBatch, Module, SourceOutcome, SourceStatus, now
 from ..models.contract import ContractReviewTask, IssueType, TaskStatus
-from ..models.policy import Impact
+from ..models.policy import ChangeStatus, Impact
 from ..models.scan import ScanStatus, WebScanTask
 from ..services.store import store
 from .base import AIWorker, ContractReviewPort, PolicyMonitorPort, ProfileProvider, RiskAssessmentPort, WebScanPort
@@ -64,7 +64,6 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
         self._start(case)
         return case
 
-    # TODO(Yusi): let the owner attach documents here too when the reviewer requests more information.
     def provide_information(self, case_id: str, profile_updates: dict[str, Any],
                             document_ids: list[str] | None, website: str | None) -> AssessmentCase:
         case = store.cases[case_id]
@@ -206,7 +205,8 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
         for i in r.issues:
             quotes = [q for q in [i.quote, *i.extra_quotes] if q]
             findings.append(Finding(
-                module=Module.CONTRACT, code=i.rule, category="contract", confidence=i.confidence,
+                module=Module.CONTRACT, code=i.rule, confidence=i.confidence,
+                category="payment terms" if i.issue_type == IssueType.POLICY_MISMATCH else "contract",
                 title=f"{i.issue_type.value.replace('_', ' ').title()}: {', '.join(c.value for c in i.related_clauses) or 'clause'}",
                 description=i.explanation,
                 evidence=[Evidence(source=name, quote=q, reference=i.section) for q in quotes],
@@ -251,7 +251,6 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
 
     # ---- step 7 / 7a ---------------------------------------------------
     def _review_reasons(self, case: AssessmentCase) -> list[str]:
-        # TODO(Yusi): add "conflicting findings" (UC-01 7a), e.g. Policy UP_TO_DATE vs Contract POLICY_MISMATCH.
         reasons = []
         ra = case.risk_assessment
         if ra is None or ra.failure_reason:
@@ -270,7 +269,20 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
             reasons.append("High-impact risk.")
         if any(x.confidence < settings.review_confidence_threshold for x in f):
             reasons.append(f"Finding below confidence {settings.review_confidence_threshold}.")
+        reasons += self._conflicts(case)
         return list(dict.fromkeys(reasons))
+
+    def _conflicts(self, case: AssessmentCase) -> list[str]:
+        """UC-01 7a: specialists disagree, e.g. Policy says a policy is up to date but another agent found an issue."""
+        up_to_date = {c.topic: c for c in store.changes.values()
+                      if c.business_id == case.request.business_id and c.status == ChangeStatus.UP_TO_DATE}
+        conflicts = []
+        for f in case.findings:
+            change = up_to_date.get(f.category)
+            if f.module != Module.POLICY and change:
+                conflicts.append(f"Conflicting results on {f.category}: Policy Agent rates the internal policy "
+                                 f"up to date with {change.title}, but {f.module.value} raised '{f.title}'.")
+        return conflicts
 
     async def _briefing(self, case: AssessmentCase, profile: BusinessProfile) -> str | None:
         try:

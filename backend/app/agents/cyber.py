@@ -8,6 +8,7 @@ Only non-intrusive observations of websites the owner has verified (NFR S01).
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any
 from urllib.parse import urlparse
@@ -19,13 +20,14 @@ from ..models.scan import ScanFinding, ScanStatus, WebScanResult, WebScanTask
 from ..services.store import store
 from ..services.web_observer import ObservationError, observe
 from .base import AIWorker, WebScanPort
-from .evidence import quote_in_source
+from .evidence import quote_in_source, sentences
 
-# TODO(Alex): tune PRIVACY_SYSTEM with a real model and return a supporting quote for W03.
+# TODO(Alex): tune PRIVACY_SYSTEM with a real model.
 PRIVACY_SYSTEM = """You are the Cybersecurity Agent. Compare a website's published privacy notice
 with the business's declared data purposes and contact email (check W03).
 Return {"missing_purposes": [...declared purposes the notice does not mention...],
-"contact_found": bool, "quote": "<verbatim excerpt supporting your answer or null>",
+"contact_found": bool, "quote": "<verbatim sentence about data purposes or null>",
+"contact_quote": "<verbatim sentence with the notice's contact details or null>",
 "confidence": 0.0-1.0}."""
 
 
@@ -75,7 +77,7 @@ class CybersecurityAgent(AIWorker, WebScanPort):
             self._move(task, ScanStatus.FAILED, case_id, f"Scan failed: {exc}")
         return task
 
-    # TODO(Alex): show WebScanResult.observation in the UI; optional HSTS/CSP header checks under W01.
+    # TODO(Alex): optional HSTS/CSP header checks under W01.
     def _w01_w02(self, obs) -> tuple[list[ScanFinding], list[str]]:
         findings, limitations = [], []
         # W01 HTTPS and certificate
@@ -109,8 +111,9 @@ class CybersecurityAgent(AIWorker, WebScanPort):
         raw = await self.llm.complete_json("cyber.privacy_compare", PRIVACY_SYSTEM, {
             "privacy_notice": obs.privacy_notice_text[:6000],
             "declared_purposes": profile.data_purposes, "contact_email": profile.contact_email})
-        if raw.get("quote") and not quote_in_source(raw["quote"], obs.privacy_notice_text):
-            raise ScanError("analysis: unsupported quotation from privacy notice")
+        for key in ("quote", "contact_quote"):
+            if raw.get(key) and not quote_in_source(raw[key], obs.privacy_notice_text):
+                raise ScanError("analysis: unsupported quotation from privacy notice")
         findings = []
         if raw.get("missing_purposes"):
             findings.append(ScanFinding(
@@ -123,7 +126,7 @@ class CybersecurityAgent(AIWorker, WebScanPort):
                 check="W03", confidence=float(raw.get("confidence", 0.6)),
                 title="Privacy notice has no matching contact details",
                 description=f"The declared contact {profile.contact_email} is not in the privacy notice.",
-                evidence=obs.privacy_notice_url))
+                evidence=raw.get("contact_quote") or obs.privacy_notice_url))
         return findings, []
 
     def _move(self, task: WebScanTask, status: ScanStatus, case_id: str | None, msg: str) -> None:
@@ -145,5 +148,8 @@ def _mock_privacy_compare(payload: dict[str, Any]) -> dict[str, Any]:
     missing = [p for p in payload["declared_purposes"]
                if not any(word in notice for word in p.lower().split() if len(word) > 4)]
     contact = payload.get("contact_email")
+    notice_sentences = sentences(payload["privacy_notice"])
+    purpose_quote = next((s for s in notice_sentences if re.search(r"(use|collect)", s, re.I)), None)
+    contact_quote = next((s for s in notice_sentences if re.search(r"contact|@", s, re.I)), None)
     return {"missing_purposes": missing, "contact_found": bool(contact and contact.lower() in notice),
-            "quote": None, "confidence": 0.7 if missing else 0.85}
+            "quote": purpose_quote, "contact_quote": contact_quote, "confidence": 0.7 if missing else 0.85}

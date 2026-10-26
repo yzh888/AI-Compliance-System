@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type AgentEvent, type AssessmentCase, type Finding, type LLMCall } from "../api";
-import { Card, Confidence, Empty, MODULE_LABEL, ModuleTag, Status, fmtTime } from "../ui";
+import { api, type AgentEvent, type AssessmentCase, type DocumentInfo, type Finding, type LLMCall,
+  type SourceOutcome } from "../api";
+import { Card, Confidence, Empty, MODULE_LABEL, ModuleTag, Status, UploadButton, fmtTime } from "../ui";
 
 const LIFECYCLE = ["PendingInformation", "Assessing", "PendingHumanReview", "Released"];
 
@@ -26,6 +27,10 @@ export default function CaseView({ caseId }: { caseId: string }) {
 
   if (!c) return <Empty>Loading case…</Empty>;
   const stepIndex = c.status === "Withheld" ? 3 : LIFECYCLE.indexOf(c.status);
+  // Only light up "Pending information" if the case actually went through it.
+  const askedForInfo = events.some((e) => e.stage === "PendingInformation");
+  const stepClass = (i: number) =>
+    i === stepIndex ? "now" : i < stepIndex && (i > 0 || askedForInfo) ? "done" : i === 0 && i < stepIndex ? "skipped" : "";
 
   return (
     <>
@@ -39,7 +44,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
 
       <ol className="lifecycle" title="AssessmentCase lifecycle (Figure M3)">
         {LIFECYCLE.map((s, i) => (
-          <li key={s} className={i < stepIndex ? "done" : i === stepIndex ? "now" : ""}>
+          <li key={s} className={stepClass(i)}>
             {i === 3 && c.status === "Withheld" ? "Withheld" : s.replace(/([a-z])([A-Z])/g, "$1 $2")}
           </li>
         ))}
@@ -100,17 +105,24 @@ function Risks({ c }: { c: AssessmentCase }) {
   const ra = c.risk_assessment;
   if (!ra) return <Empty>The Risk Analysis Agent has not reported yet.</Empty>;
   if (ra.failure_reason) return <Card><p className="error">Risk assessment failed: {ra.failure_reason}</p></Card>;
+  const rankOf = Object.fromEntries(ra.ranked_risks.map((r) => [r.finding_id, r.rank]));
   return (
     <Card>
-      {ra.ranked_risks.length === 0 ? <Empty>No supported findings in the checked scope.</Empty> : (
+      {ra.ranked_risks.length > 0 && <RiskMatrix c={c} />}
+      {ra.ranked_risks.length === 0 ? <Empty>No supported findings in the checked scope. This is not a compliance certificate.</Empty> : (
         <table>
           <thead><tr><th>#</th><th>Risk</th><th title="1 limited · 2 material · 3 high">Severity</th>
             <th title="1 substantial · 2 moderate · 3 straightforward">Ease</th><th>Recommended action</th></tr></thead>
           <tbody>
             {ra.ranked_risks.map((r) => (
               <tr key={r.finding_id}>
-                <td>{r.rank}{r.equal_priority_with.length > 0 && <span className="muted" title="Equal priority disclosed (NFR R01)">=</span>}</td>
-                <td><b>{r.title}</b><div className="muted small">{r.rationale}</div></td>
+                <td>{r.rank}</td>
+                <td><b>{r.title}</b><div className="muted small">{r.rationale}</div>
+                  {r.equal_priority_with.length > 0 && (
+                    <div className="equal small" title="Equal priority disclosed (NFR R01)">
+                      Equal priority with #{r.equal_priority_with.map((id) => rankOf[id]).sort((a, b) => a - b).join(", #")}; order kept by finding order.
+                    </div>
+                  )}</td>
                 <td><span className={`sev sev${r.severity}`}>{r.severity}</span></td>
                 <td>{r.ease}</td>
                 <td>{r.action}</td>
@@ -127,6 +139,78 @@ function Risks({ c }: { c: AssessmentCase }) {
   );
 }
 
+const SEV_LABEL = ["", "Limited", "Material", "High"];
+const EASE_LABEL = ["", "Substantial", "Moderate", "Straightforward"];
+
+/** Severity x ease grid: top-right cells are high-impact quick wins. */
+function RiskMatrix({ c }: { c: AssessmentCase }) {
+  const risks = c.risk_assessment?.ranked_risks ?? [];
+  return (
+    <div className="matrix-wrap">
+      <div className="matrix-y">Impact ↑</div>
+      <div className="matrix">
+        {[3, 2, 1].map((sev) => [1, 2, 3].map((ease) => {
+          const here = risks.filter((r) => r.severity === sev && r.ease === ease);
+          return (
+            <div key={`${sev}-${ease}`} className={`cell s${sev} e${ease}`} title={`${SEV_LABEL[sev]} impact, ${EASE_LABEL[ease]} fix`}>
+              {here.map((r) => <span key={r.finding_id} className="dot" title={r.title}>{r.rank}</span>)}
+            </div>
+          );
+        }))}
+      </div>
+      <div className="matrix-x"><span>Substantial</span><span>Effort to fix →</span><span>Straightforward</span></div>
+    </div>
+  );
+}
+
+function OutcomeDetails({ raw, module }: { raw: SourceOutcome["raw"]; module: string }) {
+  if (!raw) return null;
+  if (module === "contract" && "result" in raw && raw.result && "clauses" in raw.result) {
+    return (
+      <details className="details" open>
+        <summary>Extracted clauses (UC T01)</summary>
+        <table className="compact">
+          <thead><tr><th>Clause</th><th>Status</th><th>Value</th><th>Source</th></tr></thead>
+          <tbody>
+            {raw.result.clauses.map((cl) => (
+              <tr key={cl.clause_type}>
+                <td>{cl.clause_type}</td>
+                <td><span className={`status ${cl.status === "PRESENT" ? "good" : cl.status === "UNCERTAIN" ? "warn" : "bad"}`}>{cl.status}</span></td>
+                <td>{cl.value ?? <span className="muted">—</span>}</td>
+                <td className="muted small">{cl.section}{cl.quote && <div>“{cl.quote}”</div>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    );
+  }
+  if (module === "cyber" && "result" in raw && raw.result && "observation" in raw.result) {
+    const o = raw.result.observation;
+    const yes = (v: boolean | null) => (v === null ? "not observed" : v ? "yes" : "no");
+    return (
+      <details className="details" open>
+        <summary>What the scanner observed (non-intrusive)</summary>
+        <dl className="profile">
+          <dt>Certificate matches host</dt><dd>{yes(o.certificate_host_match)}</dd>
+          <dt>Certificate valid until</dt><dd>{o.certificate_valid_until ?? "unknown"}</dd>
+          <dt>Tracking scripts</dt><dd>{o.tracking_scripts.length ? o.tracking_scripts.join(", ") : "none found"}</dd>
+          <dt>Consent banner</dt><dd>{yes(o.consent_banner_present)}</dd>
+          <dt>Privacy notice</dt><dd>{o.privacy_notice_url ?? "not found"}</dd>
+        </dl>
+      </details>
+    );
+  }
+  if (module === "policy" && "sources_checked" in raw) {
+    return (
+      <p className="muted small">Monitoring cycle: {raw.sources_checked.length} source(s) checked, {raw.new_changes.length} new
+        change(s), {raw.warnings.length} warning(s){raw.unreachable_sources.length ? `, unreachable: ${raw.unreachable_sources.join(", ")}` : ""}.
+        {" "}<a href="#/policy">Open Policy monitor →</a></p>
+    );
+  }
+  return null;
+}
+
 function Findings({ c }: { c: AssessmentCase }) {
   return (
     <>
@@ -134,6 +218,7 @@ function Findings({ c }: { c: AssessmentCase }) {
         <Card key={i} title={<><ModuleTag module={o.module} /> <Status value={o.status} /></>}>
           {o.failure_reason && <p className="error">{o.failure_reason}</p>}
           {o.checked_scope && <p className="muted small">Scope: {o.checked_scope}</p>}
+          <OutcomeDetails raw={o.raw} module={o.module} />
           {o.findings.map((f) => <FindingRow key={f.finding_id} f={f} />)}
           {o.status !== "failed" && o.findings.length === 0 && <Empty>No issues in the checked scope.</Empty>}
         </Card>
@@ -194,17 +279,44 @@ function ReviewPanel({ c, onDone }: { c: AssessmentCase; onDone: () => void }) {
   );
 }
 
+/** UC-01 2a / 7a "more information": edit the profile, add or change documents, then resume from step 2. */
 function InformationPanel({ c, onDone }: { c: AssessmentCase; onDone: () => void }) {
+  const businessId = c.request.business_id;
   const [email, setEmail] = useState("");
+  const [purposes, setPurposes] = useState("");
   const [website, setWebsite] = useState(c.request.website ?? "");
-  const submit = () => api.provideInformation(c.case_id, {
-    profile_updates: email ? { contact_email: email } : {}, website,
-  }).then(onDone);
+  const [docs, setDocs] = useState<DocumentInfo[]>([]);
+  const [selected, setSelected] = useState<string[]>(c.request.document_ids);
+
+  useEffect(() => { api.documents(businessId).then((d) => setDocs(d.filter((x) => x.doc_type === "contract"))); }, [businessId]);
+
+  const submit = () => {
+    const updates: Record<string, unknown> = {};
+    if (email) updates.contact_email = email;
+    if (purposes) updates.data_purposes = purposes.split(",").map((p) => p.trim()).filter(Boolean);
+    return api.provideInformation(c.case_id, { profile_updates: updates, website, document_ids: selected }).then(onDone);
+  };
   return (
     <Card title="The Manager needs more information">
       <ul className="reasons">{c.missing_information.map((m, i) => <li key={i}>{m}</li>)}</ul>
-      <label className="field">Privacy contact email<input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="privacy@yourbusiness.com.au" /></label>
+      <div className="grid2 tight">
+        <label className="field">Privacy contact email
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="privacy@yourbusiness.com.au" /></label>
+        <label className="field">Data purposes (comma separated)
+          <input value={purposes} onChange={(e) => setPurposes(e.target.value)} placeholder="order fulfilment, marketing" /></label>
+      </div>
       <label className="field">Website<input value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
+      <div className="field">Contracts to review
+        {docs.map((d) => (
+          <label key={d.document_id} className="check">
+            <input type="checkbox" checked={selected.includes(d.document_id)}
+              onChange={(e) => setSelected((s) => e.target.checked ? [...s, d.document_id] : s.filter((x) => x !== d.document_id))} />
+            {d.filename}
+          </label>
+        ))}
+        <div><UploadButton businessId={businessId} docType="contract" label="Attach another contract"
+          onUploaded={(doc) => { setDocs((d) => [...d, doc]); setSelected((s) => [...s, doc.document_id]); }} /></div>
+      </div>
       <button className="primary" onClick={submit}>Provide and resume</button>
     </Card>
   );
