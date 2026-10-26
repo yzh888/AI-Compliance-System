@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import type { Module } from "./api";
+import { useState, type ReactNode } from "react";
+import { api, type DocumentInfo, type Module } from "./api";
 
 export const MODULE_LABEL: Record<Module, string> = {
   manager: "Compliance Manager",
@@ -44,3 +44,27 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString();
 export const fmtDate = (iso: string) => new Date(iso).toLocaleString();
+
+/** Upload a .txt/.md/.docx/.pdf; the backend ingestion service turns it into text. */
+export function UploadButton({ businessId, docType, onUploaded, label = "Upload document" }: {
+  businessId: string; docType: "contract" | "policy"; onUploaded: (doc: DocumentInfo) => void; label?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function pick(file: File) {
+    setBusy(true); setError("");
+    try { onUploaded(await api.uploadFile(businessId, file, docType)); }
+    catch (e) { setError(String(e).replace(/^Error: /, "")); }
+    finally { setBusy(false); }
+  }
+  return (
+    <span className="upload">
+      <label className="button">
+        {busy ? "Reading…" : label}
+        <input type="file" hidden accept=".txt,.md,.docx,.pdf"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pick(f); }} />
+      </label>
+      {error && <span className="error small"> {error}</span>}
+    </span>
+  );
+}

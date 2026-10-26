@@ -18,7 +18,24 @@ export interface Finding {
 export interface SourceOutcome {
   module: Module; status: "completed" | "partial" | "failed"; findings: Finding[];
   checked_scope: string; limitations: string[]; failure_reason: string | null;
+  raw: ContractTask | ScanTask | MonitoringCycle | null;
 }
+export interface ContractClause {
+  clause_type: string; status: "PRESENT" | "NOT_FOUND" | "UNCERTAIN"; value: string | null;
+  section: string | null; quote: string | null;
+}
+export interface ContractTask {
+  task_id: string; document_id: string; status: string;
+  result: { clauses: ContractClause[]; issues: unknown[]; limitations: string[] } | null;
+}
+export interface ScanTask {
+  task_id: string; endpoint: string; status: string;
+  result: { observation: {
+    https_reachable: boolean; certificate_host_match: boolean | null; certificate_valid_until: string | null;
+    tracking_scripts: string[]; consent_banner_present: boolean | null; privacy_notice_url: string | null;
+  } } | null;
+}
+export interface Notification { id: string; level: string; title: string; message: string; at: string; read: boolean }
 export interface RankedRisk {
   rank: number; finding_id: string; title: string; severity: number; ease: number;
   rationale: string; action: string | null; equal_priority_with: string[];
@@ -87,6 +104,16 @@ export const api = {
   documents: (businessId: string) => request<DocumentInfo[]>(`/businesses/${businessId}/documents`),
   uploadDocument: (businessId: string, filename: string, text: string, doc_type = "contract") =>
     post<DocumentInfo>(`/businesses/${businessId}/documents`, { filename, text, doc_type }),
+  uploadFile: async (businessId: string, file: File, docType: string): Promise<DocumentInfo> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("doc_type", docType);
+    const res = await fetch(`/api/businesses/${businessId}/documents/file`, { method: "POST", body: form });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? res.statusText);
+    return res.json();
+  },
+  notifications: () => request<Notification[]>("/notifications"),
+  markNotificationsRead: () => post("/notifications/read"),
   cases: () => request<CaseSummary[]>("/cases"),
   getCase: (id: string) => request<AssessmentCase>(`/cases/${id}`),
   createCase: (body: Record<string, unknown>) => post<AssessmentCase>("/cases", body),

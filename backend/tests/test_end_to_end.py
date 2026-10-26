@@ -89,10 +89,61 @@ def test_policy_relevance_screening(client):
     assert no_policy and all(w["review_recommended"] for w in no_policy)  # 0.70 < t = 0.75
 
 
+def test_clean_contract_has_no_issues_but_full_clause_record(client):
+    case = client.post("/api/cases", json={"business_id": "biz_cafe", "document_ids": ["doc_cleaning"],
+                                           "include_policy_outcomes": False}).json()
+    case = wait_for(client, case["case_id"])
+    contract = next(o for o in case["outcomes"] if o["module"] == "contract")
+    assert contract["status"] == "completed" and contract["findings"] == []
+    clauses = contract["raw"]["result"]["clauses"]
+    assert {c["status"] for c in clauses} == {"PRESENT"} and len(clauses) == 6
+    assert case["status"] == "Released"  # nothing needs review
+    assert any("not a compliance certificate" in lim for lim in case["risk_assessment"]["limitations"])
+
+
+def test_upload_docx_and_pdf_errors(client):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml",
+                   '<w:document><w:body><w:p><w:r><w:t>1. PARTIES</w:t></w:r></w:p>'
+                   '<w:p><w:r><w:t>This agreement is made between A Pty Ltd and B Pty Ltd for the supply of goods.</w:t></w:r></w:p>'
+                   '</w:body></w:document>')
+    res = client.post("/api/businesses/biz_cafe/documents/file", data={"doc_type": "contract"},
+                      files={"file": ("supplier.docx", buf.getvalue())})
+    assert res.status_code == 201 and res.json()["words"] > 10
+    assert "1. PARTIES" in store.documents[res.json()["document_id"]].text
+    bad = client.post("/api/businesses/biz_cafe/documents/file", data={"doc_type": "contract"},
+                      files={"file": ("scan.png", b"\x89PNG")})
+    assert bad.status_code == 422
+
+
+def test_conflict_between_policy_and_other_agent_is_escalated(client):
+    from app.agents.manager import ComplianceManagerAgent
+    from app.models.case import AssessmentCase, AssessmentRequest
+    from app.models.common import Finding, Module, SourceOutcome, SourceStatus
+    from app.models.policy import ChangeStatus
+
+    payment = next(c for c in store.changes.values()
+                   if c.business_id == "biz_cafe" and c.topic == "payment terms")
+    old_status, payment.status = payment.status, ChangeStatus.UP_TO_DATE
+    try:
+        case = AssessmentCase(request=AssessmentRequest(business_id="biz_cafe"))
+        case.outcomes = [SourceOutcome(module=Module.CONTRACT, status=SourceStatus.COMPLETED, findings=[
+            Finding(module=Module.CONTRACT, code="F3", title="Policy mismatch", description="60 > 30 days",
+                    category="payment terms", confidence=0.9)])]
+        reasons = ComplianceManagerAgent._conflicts(None, case)
+        assert reasons and "Conflicting results on payment terms" in reasons[0]
+    finally:
+        payment.status = old_status
+
+
 def test_unreachable_source_is_suspended_after_three_failures(client):
     client.post("/api/policy/sources/oaic/offline", params={"offline": True})
     for _ in range(3):
         client.post("/api/policy/cycles", json={"business_id": "biz_cafe"})
     assert store.sources["oaic"].state.value == "Suspended"
+    assert any("suspended" in n["title"] for n in client.get("/api/notifications").json())
     client.post("/api/policy/sources/oaic/offline", params={"offline": False})
     assert store.sources["oaic"].state.value == "Active"

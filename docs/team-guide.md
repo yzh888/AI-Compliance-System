@@ -48,48 +48,49 @@ Run a case and open the **LLM trace** tab to see exactly what your prompt sent a
 
 ## 3. Your details to finish
 
-Each list is in priority order. **Must** = needed for the demo marks; **Nice** = only if time allows.
-Search the code for `TODO(<your first name>)`, e.g. `TODO(Yusi)`; the main items below have a matching marker.
+The demo is already complete with the offline mock: every "Must" below that changes the UI or the
+flow has been built (marked **Done**, so you know what's there and can explain it in the demo).
+What's left for each owner is mainly **running your agent on a real model and tuning its prompts**,
+plus the optional extras. Search the code for `TODO(<your first name>)`, e.g. `TODO(Yusi)`.
 
 ### Yusi Wang: Compliance Manager (`agents/manager.py`, `models/case.py`)
-- **Must** Conflict detection (UC-01 7a lists "conflicting findings"; not implemented yet). Example:
-  Policy says a rule is UP_TO_DATE but Contract raises a POLICY_MISMATCH on the same topic. Add it to `_review_reasons`.
+- **Done** Conflict detection (UC-01 7a): `_conflicts()` escalates when the Policy Agent rates a policy up to
+  date but another agent raised an issue on the same topic.
+- **Done** "More information" loop: the form lets the owner edit the contact email and data purposes, pick or
+  upload contracts, and change the website, then resumes from step 2.
 - **Must** Tune `PLAN_SYSTEM` and `BRIEFING_SYSTEM` with a real model; check the plan reasons read well in the demo.
-- **Must** "Request more information" loop: today the information form only takes a contact email and website.
-  Let the owner also attach a document (`document_ids`) when the reviewer asks for more.
 - **Nice** Persist cases across restarts (swap `services/store.py` to SQLite).
 
 ### XINYU MAO: Contract Agent (`agents/contract.py`, `models/contract.py`)
-- **Must** Tune `EXTRACT_SYSTEM` and `CHECK_SYSTEM` with a real model on both demo contracts; make sure
-  quotes come back verbatim (the validator rejects anything else).
-- **Must** Show extracted clauses in the UI (`ReviewResult.clauses` with PRESENT / NOT_FOUND / UNCERTAIN).
-  Add a "Clauses" table to the Contract card in `frontend/src/pages/CaseView.tsx`; the API needs to return
-  the task result (add `GET /api/contract-tasks/{task_id}` in `main.py`; `raw_result_ref` holds the task id).
-- **Must** Add one more demo contract that is complete and clean, to show "no issues ≠ compliant".
-- **Nice** PDF/DOCX upload (today only `.txt`); e.g. `pypdf` on the backend.
+- **Done** Extracted clauses table (PRESENT / NOT_FOUND / UNCERTAIN, with section and quote) on the case page.
+- **Done** Clean demo contract `sparkle_cleaning_agreement.txt`: all six clauses present, no issues, and the
+  report still says "not a compliance certificate".
+- **Done** Upload of `.txt`, `.md`, `.docx` and `.pdf` (`services/ingestion.py`; scanned PDFs are rejected with a reason).
+- **Must** Tune `EXTRACT_SYSTEM` and `CHECK_SYSTEM` with a real model on all three contracts; quotes must
+  come back verbatim (the validator rejects anything else).
 
 ### Alex: Cybersecurity Agent (`agents/cyber.py`, `models/scan.py`, `services/web_observer.py`)
-- **Must** Test a real scan of an authorised site (e.g. `example.com` is in the café's verified domains)
-  and make sure failures are clean (timeouts, redirects, no privacy page).
-- **Must** Show the raw observation in the UI (TLS expiry, trackers found, consent banner yes/no) so
-  tutors see what the agent *perceived*. The data is in `WebScanResult.observation`.
-- **Must** Tune `PRIVACY_SYSTEM` with a real model and return a supporting quote for W03.
-- **Nice** Security headers check (HSTS, CSP) as part of W01; proper ownership verification (DNS TXT record) instead of the profile list.
+- **Done** Real scan tested: `https://example.com` (a verified café domain) completes with a live TLS check
+  and reports "No privacy notice found".
+- **Done** The scanner's observation (certificate, trackers, consent banner, privacy notice) is shown on the case page.
+- **Done** W03 findings now carry verbatim quotes from the privacy notice.
+- **Must** Tune `PRIVACY_SYSTEM` with a real model.
+- **Nice** Security headers check (HSTS, CSP) as part of W01; proper ownership verification (DNS TXT record).
 
 ### ZIHAO YAN: Policy Agent (`agents/policy.py`, `models/policy.py`, `services/regulatory_feed.py`)
+- **Done** Upload internal policy documents on the Policy monitor page.
+- **Done** Operator notification when a source is Suspended (red banner on the Policy page, badge in the nav).
+- **Done** Retry of failed assessments next cycle (UC P02 A2).
 - **Must** Tune `EXTRACT_SYSTEM` / `IMPACT_SYSTEM` / `SUGGEST_SYSTEM` with a real model.
-- **Must** Let the owner upload internal policy documents in the UI (`doc_type: "policy"`); the API already supports it.
-- **Nice** `HttpRegulatoryFeed`: poll one real source (an RSS feed from a regulator) behind the same interface.
-- **Nice** Operator notification when a source is Suspended (an event/toast in the Policy monitor page).
-- Done already: retry of failed assessments next cycle (UC P02 A2).
+- **Nice** `HttpRegulatoryFeed`: poll one real regulator RSS feed behind the same interface.
 
 ### Sharon: Risk Analysis Agent (`agents/risk.py`, `models/risk.py`, `services/report.py`)
+- **Done** Professional report (R3): summary figures, ranked risks with evidence quotes, checked scope,
+  limitations, review history and disclaimer; released cases only.
+- **Done** Equal-priority disclosure shown on each risk (NFR R01) and a severity × effort matrix on the case page.
 - **Must** Tune `SCORE_SYSTEM` and `ACTION_SYSTEM` with a real model; scores must stay within 1–3 and every
   action must reference a supplied finding (the validator enforces this).
-- **Must** Make the report look professional (R3). It is currently HTML + browser "Save as PDF"; either
-  polish it or generate a real PDF (e.g. `reportlab`). Export stays allowed only for Released cases.
-- **Must** In the UI, show `review_reasons` and the equal-priority disclosure clearly (NFR R01).
-- **Nice** A small chart of risks by severity/ease on the case page.
+- **Nice** Generate a real PDF file (e.g. `reportlab`) instead of the browser's Save as PDF.
 
 ## 4. Shared tasks (everyone)
 

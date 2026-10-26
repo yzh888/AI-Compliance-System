@@ -115,11 +115,14 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         return [s for s in store.sources.values()
                 if s.jurisdiction in ("Cth", profile.state) and s.state != SourceState.SUSPENDED]
 
-    # TODO(Zihao): notify the operator in the UI when a source becomes Suspended.
     def _mark_unreachable(self, source: RegulatorySource, cycle: MonitoringCycle, reason: str) -> None:
         source.consecutive_failures += 1
         source.state = SourceState.SUSPENDED if source.consecutive_failures >= MAX_FAILURES else SourceState.UNREACHABLE
         cycle.unreachable_sources.append(source.source_id)
+        if source.state == SourceState.SUSPENDED:
+            store.notify("error", f"{source.name} suspended",
+                         f"Unreachable for {source.consecutive_failures} consecutive cycles ({reason}). "
+                         "Check the source URL, then re-enable it on the Policy monitor page.")
         cycle.limitations.append(f"{source.name} unreachable ({reason}); "
                                  f"{'suspended, operator notified' if source.state == SourceState.SUSPENDED else 'retry next cycle'}.")
 

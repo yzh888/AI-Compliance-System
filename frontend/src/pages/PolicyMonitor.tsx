@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type Business, type MonitoringCycle, type PolicyWarning, type RegulatoryChange,
-  type RegulatorySource } from "../api";
-import { Card, Confidence, Empty, Status, fmtDate } from "../ui";
+import { api, type Business, type DocumentInfo, type MonitoringCycle, type Notification, type PolicyWarning,
+  type RegulatoryChange, type RegulatorySource } from "../api";
+import { Card, Confidence, Empty, Status, UploadButton, fmtDate } from "../ui";
 
 export default function PolicyMonitor() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
@@ -16,14 +16,20 @@ export default function PolicyMonitor() {
     api.businesses().then((b) => { setBusinesses(b); setBusinessId(b[0]?.business_id ?? ""); });
   }, []);
 
+  const [policies, setPolicies] = useState<DocumentInfo[]>([]);
+  const [notices, setNotices] = useState<Notification[]>([]);
+
   const load = () => {
     if (!businessId) return;
     api.sources().then(setSources);
     api.changes(businessId).then(setChanges);
     api.warnings(businessId).then(setWarnings);
     api.cycles(businessId).then(setCycles);
+    api.documents(businessId).then((d) => setPolicies(d.filter((x) => x.doc_type === "policy")));
+    api.notifications().then((n) => setNotices(n.filter((x) => !x.read)));
   };
   useEffect(load, [businessId]);
+  const dismiss = () => api.markNotificationsRead().then(() => setNotices([]));
 
   const run = async () => { setBusy(true); await api.runCycle(businessId); load(); setBusy(false); };
   const reset = async () => { await api.resetPolicy(businessId); load(); };
@@ -40,6 +46,23 @@ export default function PolicyMonitor() {
           <button className="primary" disabled={busy} onClick={run}>{busy ? "Running…" : "Run monitoring cycle now"}</button>
         </div>
       </div>
+
+      {notices.length > 0 && (
+        <div className="notice">
+          <div>
+            {notices.map((n) => <div key={n.id}><b>⚠ {n.title}.</b> {n.message}</div>)}
+          </div>
+          <button onClick={dismiss}>Dismiss</button>
+        </div>
+      )}
+
+      <Card title="Internal policies the agent compares against (PolicyStore)"
+        actions={<UploadButton businessId={businessId} docType="policy" label="Upload policy (.txt .docx .pdf)"
+          onUploaded={(d) => setPolicies((p) => [...p, d])} />}>
+        {policies.length === 0 ? <Empty>No internal policies yet: relevant changes will be reported as NO_POLICY.</Empty> : (
+          <ul className="plan">{policies.map((p) => <li key={p.document_id}>{p.filename} <span className="muted">({p.words} words)</span></li>)}</ul>
+        )}
+      </Card>
 
       <div className="grid2">
         <Card title="Registered regulatory sources">

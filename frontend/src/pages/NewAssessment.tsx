@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type Business, type DocumentInfo } from "../api";
-import { Card } from "../ui";
+import { Card, UploadButton } from "../ui";
 import { go } from "../App";
 
 const DEMO_SITES: Record<string, string> = { biz_cafe: "demo://harbourbean", biz_shop: "demo://koalathreads" };
@@ -31,13 +31,6 @@ export default function NewAssessment() {
   }, [businessId]);
 
   const business = businesses.find((b) => b.business_id === businessId);
-
-  async function upload(file: File) {
-    const text = await file.text();
-    const doc = await api.uploadDocument(businessId, file.name, text);
-    setDocs((d) => [...d, doc]);
-    setSelected((s) => [...s, doc.document_id]);
-  }
 
   async function submit() {
     setBusy(true); setError("");
@@ -83,7 +76,8 @@ export default function NewAssessment() {
               {d.filename} <span className="muted">({d.words} words)</span>
             </label>
           ))}
-          <input type="file" accept=".txt,.md" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+          <div><UploadButton businessId={businessId} docType="contract" label="Upload contract (.txt .docx .pdf)"
+            onUploaded={(doc) => { setDocs((d) => [...d, doc]); setSelected((x) => [...x, doc.document_id]); }} /></div>
         </div>
 
         <label className="field">Website (Cybersecurity Agent)

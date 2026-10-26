@@ -30,8 +30,13 @@ const NAV = [
 export default function App() {
   const route = useRoute();
   const [model, setModel] = useState("");
+  const [unread, setUnread] = useState(0);
   useEffect(() => {
     api.health().then((h) => setModel(`${h.llm_provider} · ${h.model}`)).catch(() => setModel("backend offline"));
+    const poll = () => api.notifications().then((n) => setUnread(n.filter((x) => !x.read).length)).catch(() => {});
+    poll();
+    const timer = setInterval(poll, 5000);
+    return () => clearInterval(timer);
   }, []);
 
   let page;
@@ -49,7 +54,9 @@ export default function App() {
         </div>
         <nav>
           {NAV.map(([path, label]) => (
-            <a key={path} href={`#/${path}`} className={(route[0] ?? "") === path ? "active" : ""}>{label}</a>
+            <a key={path} href={`#/${path}`} className={(route[0] ?? "") === path ? "active" : ""}>
+              {label}{path === "policy" && unread > 0 && <span className="badge">{unread}</span>}
+            </a>
           ))}
         </nav>
         <span className="model" title="LLM provider in use">{model}</span>

@@ -32,6 +32,7 @@ class Store:
         self.warnings: dict[str, PolicyWarning] = {}
         self.cycles: dict[str, MonitoringCycle] = {}
         self.llm_traces: dict[str, list[LLMCall]] = {}
+        self.notifications: list[dict] = []
 
     # ---- seeding -------------------------------------------------------
     def seed(self, data_dir: Path = DATA_DIR) -> None:
@@ -53,6 +54,12 @@ class Store:
 
     def warnings_for(self, business_id: str) -> list[PolicyWarning]:
         return [w for w in self.warnings.values() if w.business_id == business_id]
+
+    def notify(self, level: str, title: str, message: str) -> None:
+        """Operator notifications shown in the UI (e.g. a regulatory source was suspended)."""
+        from ..models.common import new_id, now
+        self.notifications.insert(0, {"id": new_id("n"), "level": level, "title": title,
+                                      "message": message, "at": now().isoformat(), "read": False})
 
     def find_change(self, business_id: str, source_id: str, clause: str,
                     version: str) -> RegulatoryChange | None:
