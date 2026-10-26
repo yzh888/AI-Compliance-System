@@ -1,0 +1,8 @@
+[
+  {"source_id": "fwc", "name": "Fair Work Commission - award variations", "url": "https://www.fwc.gov.au/awards-and-agreements/awards/award-variations", "jurisdiction": "Cth"},
+  {"source_id": "oaic", "name": "OAIC - Privacy Act updates", "url": "https://www.oaic.gov.au/privacy", "jurisdiction": "Cth"},
+  {"source_id": "asbfeo", "name": "ASBFEO - Payment Times", "url": "https://www.asbfeo.gov.au/", "jurisdiction": "Cth"},
+  {"source_id": "safework", "name": "Safe Work Australia - model WHS laws", "url": "https://www.safeworkaustralia.gov.au/", "jurisdiction": "Cth"},
+  {"source_id": "nsw_ft", "name": "NSW Fair Trading - consumer rules", "url": "https://www.fairtrading.nsw.gov.au/", "jurisdiction": "NSW"},
+  {"source_id": "vic_cav", "name": "Consumer Affairs Victoria", "url": "https://www.consumer.vic.gov.au/", "jurisdiction": "VIC"}
+]

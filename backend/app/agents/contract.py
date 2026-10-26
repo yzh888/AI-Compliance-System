@@ -1,0 +1,236 @@
+"""
+Contract Agent — UC T01 Extract contract clauses, UC T02 Check contract issues.
+Owner: XINYU MAO. Features F1, F2, optional F3. Figures T1-T6.
+
+Flow (Figure T2): review(documentId) -> Validating -> Extracting (UC T01)
+-> Checking (C01-C03, optional F3) -> Completed | Failed.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..config import settings
+from ..llm import LLMClient, LLMError, mock_handler
+from ..models.common import Module
+from ..models.contract import (ClauseStatus, ClauseType, ContractClause, ContractIssue,
+                               ContractReviewTask, IssueType, ReviewResult, TaskStatus)
+from ..services.store import store
+from .base import AIWorker, ContractReviewPort, PolicyMonitorPort
+from .evidence import quote_in_source, sentences, split_sections
+
+CHECKLIST = {
+    "C01": "MISSING: the document has no termination clause. Record the checked scope.",
+    "C02": "AMBIGUOUS: an obligation uses vague timing such as 'promptly' with no defined time or condition.",
+    "C03": "INCONSISTENT: the same trigger (e.g. an invoice) has different deadlines with no stated precedence.",
+}
+
+EXTRACT_SYSTEM = """You are the Contract Agent of a small-business compliance system.
+Extract these clause types from the supplier contract: parties, payment, term, termination,
+confidentiality, obligations. For each return {clause_type, status, value, section, quote}.
+status is PRESENT (clearly stated), NOT_FOUND (absent; value and quote must be null) or
+UNCERTAIN (wording unclear; keep the quote). quote MUST be copied verbatim from the text.
+Never invent a value. Return {"clauses": [...]}."""
+
+CHECK_SYSTEM = """You are the Contract Agent. Check the extracted clauses and the full text against
+this checklist and return {"issues": [{rule, issue_type, explanation, section, quote, extra_quotes,
+confidence, related_clauses}]}. issue_type is MISSING, AMBIGUOUS or INCONSISTENT. Every quote MUST be
+verbatim from the text. Only report issues the text supports. Checklist: """
+
+POLICY_SYSTEM = """You are the Contract Agent. Compare the contract clauses with the applicable
+regulatory rules. Return {"mismatches": [{rule_ref, explanation, contract_quote, rule_quote,
+confidence}]} for clauses that conflict with a rule. Quotes MUST be verbatim."""
+
+
+class ContractError(Exception):
+    pass
+
+
+class ContractAgent(AIWorker, ContractReviewPort):
+    module = Module.CONTRACT
+    role = "Contract reviewer"
+    description = "Extracts key clauses from supplier contracts and checks them against C01-C03."
+
+    def __init__(self, llm: LLMClient, policy_port: PolicyMonitorPort | None = None):
+        super().__init__(llm)
+        self.policy_port = policy_port
+
+    async def review(self, document_id: str, case_id: str | None = None) -> ContractReviewTask:
+        task = ContractReviewTask(document_id=document_id)
+        store.contract_tasks[task.task_id] = task
+        try:
+            self._move(task, TaskStatus.VALIDATING, case_id, f"Retrieving document {document_id}")
+            doc = store.documents.get(document_id)
+            if doc is None:
+                raise ContractError("input: document not found")
+            if not doc.text or len(doc.text.strip()) < 50:
+                raise ContractError("input: document text is missing or unreadable")
+
+            self._move(task, TaskStatus.EXTRACTING, case_id, f"Extracting clauses from {doc.filename}")
+            clauses = await self.extract(doc.text)
+
+            self._move(task, TaskStatus.CHECKING, case_id, "Checking clauses against C01-C03")
+            issues = await self._check(doc.text, clauses)
+            limitations = [f"Checked the whole text of {doc.filename} ({len(doc.text.split())} words) "
+                           "against C01-C03 only; this is not legal advice."]
+
+            if settings.contract_policy_compare_enabled and self.policy_port:
+                mismatches, note = await self._compare_with_policy(doc.text, clauses, doc.business_id)
+                issues += mismatches
+                if note:
+                    limitations.append(note)
+            else:
+                limitations.append("F3 policy comparison was not performed.")
+
+            task.result = ReviewResult(document_id=document_id, clauses=clauses, issues=issues,
+                                       limitations=limitations)
+            self._move(task, TaskStatus.COMPLETED, case_id,
+                       f"{len(clauses)} clauses checked, {len(issues)} issue(s) found")
+        except (ContractError, LLMError) as exc:
+            task.failure_reason = str(exc)
+            self._move(task, TaskStatus.FAILED, case_id, f"Review failed: {exc}")
+        return task
+
+    # ---- UC T01 --------------------------------------------------------
+    async def extract(self, text: str) -> list[ContractClause]:
+        raw = await self.llm.complete_json("contract.extract", EXTRACT_SYSTEM, {"text": text})
+        try:
+            clauses = [ContractClause(**c) for c in raw["clauses"]]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ContractError(f"extraction: invalid fields in model output ({exc})") from exc
+        by_type = {c.clause_type: c for c in clauses}
+        for ct in ClauseType:  # every clause type gets a record, absent ones as NOT_FOUND
+            by_type.setdefault(ct, ContractClause(clause_type=ct, status=ClauseStatus.NOT_FOUND))
+        for c in by_type.values():
+            if c.status == ClauseStatus.NOT_FOUND:
+                c.value = c.quote = None
+            elif not quote_in_source(c.quote, text):
+                raise ContractError(f"extraction: unsupported quotation for {c.clause_type.value}")
+        return [by_type[ct] for ct in ClauseType]
+
+    # ---- UC T02 step 4 -------------------------------------------------
+    async def _check(self, text: str, clauses: list[ContractClause]) -> list[ContractIssue]:
+        payload = {"text": text, "checklist": CHECKLIST,
+                   "clauses": [c.model_dump(mode="json") for c in clauses]}
+        raw = await self.llm.complete_json("contract.check", CHECK_SYSTEM + str(CHECKLIST), payload)
+        try:
+            issues = [ContractIssue(**i) for i in raw["issues"]]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ContractError(f"analysis: invalid fields in model output ({exc})") from exc
+        for issue in issues:
+            if issue.issue_type == IssueType.MISSING:
+                continue  # an absence has no quote; its checked scope is in the limitations
+            for q in [issue.quote, *issue.extra_quotes]:
+                if not quote_in_source(q, text):
+                    raise ContractError(f"analysis: unsupported quotation in {issue.rule}")
+        return issues
+
+    # ---- optional F3 ---------------------------------------------------
+    async def _compare_with_policy(self, text: str, clauses: list[ContractClause],
+                                   business_id: str) -> tuple[list[ContractIssue], str | None]:
+        rules = self.policy_port.get_applicable_rules("payment terms", business_id)
+        if not rules:
+            return [], "F3: no applicable policy rules were available, comparison not performed."
+        payload = {"clauses": [c.model_dump(mode="json") for c in clauses], "text": text,
+                   "rules": [{"ref": f"{r.title} {r.clause}", "quotation": r.quotation} for r in rules]}
+        try:
+            raw = await self.llm.complete_json("contract.policy_compare", POLICY_SYSTEM, payload)
+            issues = []
+            for m in raw.get("mismatches", []):
+                if not quote_in_source(m["contract_quote"], text):
+                    continue
+                issues.append(ContractIssue(rule="F3", issue_type=IssueType.POLICY_MISMATCH,
+                                            explanation=f"{m['explanation']} (rule: {m['rule_ref']})",
+                                            quote=m["contract_quote"], extra_quotes=[m["rule_quote"]],
+                                            confidence=m["confidence"], related_clauses=[ClauseType.PAYMENT]))
+            return issues, None
+        except (LLMError, KeyError, ValueError) as exc:
+            return [], f"F3 comparison failed and was skipped ({exc})."
+
+    def _move(self, task: ContractReviewTask, status: TaskStatus, case_id: str | None, msg: str) -> None:
+        task.status = status
+        self.emit(case_id, status.value, msg)
+
+
+# ---------------------------------------------------------------------------
+# Offline heuristics used when LLM_PROVIDER=mock. Replace or extend freely;
+# the agent above validates whatever comes back exactly as it would for a real model.
+# ---------------------------------------------------------------------------
+
+_CLAUSE_KEYWORDS = {
+    "parties": r"parties|between",
+    "payment": r"payment|invoice|fees",
+    "term": r"\bterm\b|duration|commence",
+    "termination": r"terminat",
+    "confidentiality": r"confidential",
+    "obligations": r"obligation|responsibilit|services",
+}
+_VAGUE = r"\b(promptly|as soon as (?:possible|practicable)|within a reasonable time|from time to time)\b"
+
+
+def _body_sentences(text: str) -> list[tuple[str, str]]:
+    """(section label, sentence) pairs, so quotes never include a heading."""
+    return [(f"s.{n} {h.title()}", sent) for n, h, body in split_sections(text) for sent in sentences(body)]
+
+
+@mock_handler("contract.extract")
+def _mock_extract(payload: dict[str, Any]) -> dict[str, Any]:
+    clauses = []
+    for ctype, pattern in _CLAUSE_KEYWORDS.items():
+        section = next((s for s in split_sections(payload["text"]) if re.search(pattern, s[1], re.I)), None)
+        if section is None:
+            clauses.append({"clause_type": ctype, "status": "NOT_FOUND"})
+            continue
+        quote = sentences(section[2])[0]
+        value = quote
+        if ctype == "payment" and (m := re.search(r"(\d+)\s+days", quote)):
+            value = f"{m.group(1)} days"
+        status = "UNCERTAIN" if re.search(_VAGUE, section[2], re.I) else "PRESENT"
+        clauses.append({"clause_type": ctype, "status": status, "value": value[:120],
+                        "section": f"s.{section[0]} {section[1].title()}", "quote": quote})
+    return {"clauses": clauses}
+
+
+@mock_handler("contract.check")
+def _mock_check(payload: dict[str, Any]) -> dict[str, Any]:
+    text, issues = payload["text"], []
+    clauses = {c["clause_type"]: c for c in payload["clauses"]}
+    if clauses.get("termination", {}).get("status") == "NOT_FOUND":
+        issues.append({"rule": "C01", "issue_type": "MISSING", "confidence": 0.93,
+                       "explanation": "No termination clause was found in the supplied document.",
+                       "related_clauses": ["termination"]})
+    for sec, s in _body_sentences(text):
+        if re.search(_VAGUE, s, re.I) and not re.search(r"\d+\s+(hours|days)", s):
+            issues.append({"rule": "C02", "issue_type": "AMBIGUOUS", "confidence": 0.72, "quote": s, "section": sec,
+                           "explanation": "The obligation uses vague timing without a defined time or condition.",
+                           "related_clauses": ["obligations"]})
+    invoice_deadlines = [(s, m.group(1), sec) for sec, s in _body_sentences(text)
+                         if re.search(r"invoice", s, re.I) and (m := re.search(r"(\d+)\s+days", s))]
+    if len({d for _, d, _ in invoice_deadlines}) > 1:
+        (s1, d1, sec1), (s2, d2, sec2) = invoice_deadlines[0], next(
+            x for x in invoice_deadlines if x[1] != invoice_deadlines[0][1])
+        issues.append({"rule": "C03", "issue_type": "INCONSISTENT", "confidence": 0.81, "quote": s1,
+                       "section": f"{sec1} / {sec2}",
+                       "extra_quotes": [s2], "related_clauses": ["payment"],
+                       "explanation": f"The invoice trigger has both {d1}-day and {d2}-day deadlines "
+                                      "with no stated precedence."})
+    return {"issues": issues}
+
+
+@mock_handler("contract.policy_compare")
+def _mock_policy_compare(payload: dict[str, Any]) -> dict[str, Any]:
+    mismatches = []
+    for rule in payload["rules"]:
+        limit = re.search(r"(\d+)\s+(?:calendar\s+)?days", rule["quotation"])
+        if not limit:
+            continue
+        for _, s in _body_sentences(payload["text"]):
+            m = re.search(r"(\d+)\s+days", s)
+            if m and re.search(r"invoice|pay", s, re.I) and int(m.group(1)) > int(limit.group(1)):
+                mismatches.append({"rule_ref": rule["ref"], "contract_quote": s, "rule_quote": rule["quotation"],
+                                   "confidence": 0.68,
+                                   "explanation": f"Contract allows {m.group(1)} days but the rule sets "
+                                                  f"{limit.group(1)} days."})
+                break
+    return {"mismatches": mismatches}

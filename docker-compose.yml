@@ -1,0 +1,28 @@
+# Default: offline mock LLM, safe for the on-site demo.
+#   docker compose up --build            -> http://localhost:8000
+# Local open-source model with Ollama (no API key, nothing leaves the laptop):
+#   docker compose --profile local-llm up --build
+#   docker compose exec ollama ollama pull qwen2.5:7b
+#   then set LLM_PROVIDER=openai in .env and restart the app
+
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  ollama:
