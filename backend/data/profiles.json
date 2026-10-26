@@ -1,0 +1,26 @@
+[
+  {
+    "business_id": "biz_cafe",
+    "name": "Harbour Bean Café",
+    "industry": "hospitality (cafe)",
+    "state": "NSW",
+    "employee_count": 6,
+    "employs_casuals": true,
+    "holds_personal_data": true,
+    "data_purposes": ["loyalty program rewards", "online orders and delivery", "marketing newsletter"],
+    "contact_email": "privacy@harbourbean.com.au",
+    "authorised_domains": ["harbourbean", "example.com"]
+  },
+  {
+    "business_id": "biz_shop",
+    "name": "Koala Threads",
+    "industry": "retail (online clothing)",
+    "state": "VIC",
+    "employee_count": 3,
+    "employs_casuals": false,
+    "holds_personal_data": true,
+    "data_purposes": ["order fulfilment", "payment processing"],
+    "contact_email": null,
+    "authorised_domains": ["koalathreads"]
+  }
+]
