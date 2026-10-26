@@ -45,4 +45,5 @@ class FileRegulatoryFeed(RegulatoryFeed):
         return [i for i in items if datetime.fromisoformat(i["published"]) > since.replace(tzinfo=None)]
 
 
+# TODO(Zihao): optional HttpRegulatoryFeed polling one real regulator RSS feed.
 regulatory_feed = FileRegulatoryFeed()

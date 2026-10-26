@@ -56,6 +56,34 @@ class LyingLLM(LLMClient):
                              "quote": "The Customer must pay within 7 days."}]}
 
 
+def test_failed_policy_assessment_is_retried_next_cycle():
+    from app.agents import build_team
+    from app.llm import MockLLMClient
+    from app.models.policy import ChangeStatus
+
+    store.seed()
+    store.changes.clear()
+    store.warnings.clear()
+
+    class FlakyLLM(MockLLMClient):
+        broken = True
+
+        async def _complete(self, task, system, payload):
+            if task == "policy.impact" and self.broken:
+                raise LLMError("timeout")
+            return await super()._complete(task, system, payload)
+
+    llm = FlakyLLM(latency_s=0)
+    team = build_team(llm)
+    asyncio.run(team.policy.run_cycle("biz_cafe"))
+    sunday = next(c for c in store.changes.values() if "Sunday" in c.title)
+    assert sunday.status == ChangeStatus.DETECTED  # failed, kept for retry
+
+    llm.broken = False
+    asyncio.run(team.policy.run_cycle("biz_cafe"))
+    assert sunday.status == ChangeStatus.WARNING_ISSUED
+
+
 def test_contract_rejects_unsupported_quotation():
     store.seed()
     task = asyncio.run(ContractAgent(LyingLLM()).review("doc_coffee"))

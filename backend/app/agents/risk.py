@@ -18,6 +18,7 @@ from ..models.risk import AssessmentStatus, RankedRisk, RiskAssessment
 from ..services.store import store
 from .base import AIWorker, RiskAssessmentPort
 
+# TODO(Sharon): tune SCORE_SYSTEM and ACTION_SYSTEM with a real model.
 SCORE_SYSTEM = """You are the Risk Analysis Agent for a small business. Score each finding with
 severity (1 limited impact, 2 material impact, 3 high impact) and ease of remediation
 (1 substantial effort, 2 moderate effort, 3 straightforward change), with a one-sentence business

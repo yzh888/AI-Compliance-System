@@ -21,6 +21,7 @@ from ..services.web_observer import ObservationError, observe
 from .base import AIWorker, WebScanPort
 from .evidence import quote_in_source
 
+# TODO(Alex): tune PRIVACY_SYSTEM with a real model and return a supporting quote for W03.
 PRIVACY_SYSTEM = """You are the Cybersecurity Agent. Compare a website's published privacy notice
 with the business's declared data purposes and contact email (check W03).
 Return {"missing_purposes": [...declared purposes the notice does not mention...],
@@ -74,6 +75,7 @@ class CybersecurityAgent(AIWorker, WebScanPort):
             self._move(task, ScanStatus.FAILED, case_id, f"Scan failed: {exc}")
         return task
 
+    # TODO(Alex): show WebScanResult.observation in the UI; optional HSTS/CSP header checks under W01.
     def _w01_w02(self, obs) -> tuple[list[ScanFinding], list[str]]:
         findings, limitations = [], []
         # W01 HTTPS and certificate
