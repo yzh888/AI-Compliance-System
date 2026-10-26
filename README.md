@@ -1,5 +1,10 @@
 # AI Small Business Compliance System — ELEC5620 Group 1
 
+[![CI](https://github.com/zyan0339/AI-Compliance-System-Group1/actions/workflows/ci.yml/badge.svg)](https://github.com/zyan0339/AI-Compliance-System-Group1/actions/workflows/ci.yml)
+
+> CI runs on a github.com mirror because GitHub Actions is not available on github.sydney.edu.au.
+> The university repo stays the group's main repo; push to both with `git push origin main && git push github main`.
+
 Stage 2 prototype of the multi-agent system designed in Stage 1. Five LLM agents work as a
 small compliance team for a business owner, and a human compliance professional approves
 escalated cases before results are released.
