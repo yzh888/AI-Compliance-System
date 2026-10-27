@@ -29,6 +29,8 @@ class Observation(BaseModel):
     consent_banner_present: Optional[bool] = None
     privacy_notice_text: Optional[str] = None
     privacy_notice_url: Optional[str] = None
+    # Response headers of the home page (lower-case names); None = not observed.
+    security_headers: Optional[dict[str, str]] = None
 
 
 class ScanFinding(BaseModel):

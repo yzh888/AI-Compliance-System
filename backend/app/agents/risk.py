@@ -146,6 +146,8 @@ def _mock_score(payload: dict[str, Any]) -> dict[str, Any]:
     scores = []
     for f in payload["findings"]:
         sev, ease, why = _SCALE.get(f["code"], (2, 2, "Material issue with moderate remediation effort."))
+        if f["code"] == "W01" and not f.get("urgent") and "header" in f["title"].lower():
+            sev, ease, why = 1, 3, "Missing security headers are a hardening gap that the web host can close quickly."
         if f["code"] == "AFFECTED" and f["category"] != "casual pay":
             why = f"An internal policy is out of date with a new {f['category']} rule and must be revised."
         if f.get("urgent"):

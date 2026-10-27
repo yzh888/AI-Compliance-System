@@ -18,7 +18,7 @@ from ..models.case import BusinessProfile
 from ..models.common import Module
 from ..models.scan import ScanFinding, ScanStatus, WebScanResult, WebScanTask
 from ..services.store import store
-from ..services.web_observer import ObservationError, observe
+from ..services.web_observer import SECURITY_HEADERS, ObservationError, observe
 from .base import AIWorker, WebScanPort
 from .evidence import quote_in_source, sentences
 
@@ -77,7 +77,6 @@ class CybersecurityAgent(AIWorker, WebScanPort):
             self._move(task, ScanStatus.FAILED, case_id, f"Scan failed: {exc}")
         return task
 
-    # TODO(Alex): optional HSTS/CSP header checks under W01.
     def _w01_w02(self, obs) -> tuple[list[ScanFinding], list[str]]:
         findings, limitations = [], []
         # W01 HTTPS and certificate
@@ -89,6 +88,21 @@ class CybersecurityAgent(AIWorker, WebScanPort):
                 description="The certificate does not match the host or has expired, so customer data "
                             "sent to the site may not be protected.",
                 evidence=f"host_match={obs.certificate_host_match}, valid_until={obs.certificate_valid_until}"))
+        # W01 hardening: HSTS and CSP headers on the home page response
+        if obs.security_headers is None:
+            limitations.append("W01: security headers could not be observed.")
+        else:
+            missing = [h for h in SECURITY_HEADERS if h not in obs.security_headers]
+            if missing:
+                names = {"strict-transport-security": "Strict-Transport-Security (HSTS)",
+                         "content-security-policy": "Content-Security-Policy (CSP)"}
+                findings.append(ScanFinding(
+                    check="W01", confidence=0.9,
+                    title="Missing HTTPS security headers",
+                    description="The home page response does not send " + " or ".join(names[h] for h in missing)
+                                + ". These headers stop browsers from falling back to plain HTTP and limit "
+                                  "injected scripts; the web host can usually add them in its settings.",
+                    evidence="Headers seen: " + (", ".join(obs.security_headers) or "none of HSTS/CSP")))
         # W02 tracking without consent (stored rule: tracking requires prior consent)
         if obs.tracking_scripts and not obs.consent_banner_present:
             findings.append(ScanFinding(

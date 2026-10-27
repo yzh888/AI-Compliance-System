@@ -1,1 +1,1 @@
-{"host_match": true, "valid_until": "2027-03-01"}
+{"host_match": true, "valid_until": "2027-03-01", "headers": {"Strict-Transport-Security": "max-age=31536000"}}
