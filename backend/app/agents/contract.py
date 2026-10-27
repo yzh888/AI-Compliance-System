@@ -28,8 +28,8 @@ CHECKLIST = {
 
 # TODO(Xinyu): tune EXTRACT_SYSTEM and CHECK_SYSTEM with a real model on both demo contracts.
 EXTRACT_SYSTEM = """You are the Contract Agent of a small-business compliance system.
-Extract these clause types from the supplier contract: parties, payment, term, termination,
-confidentiality, obligations. For each return {clause_type, status, value, section, quote}.
+Extract ONLY the clause types listed in "clause_types" from the supplier contract. For each listed
+type return {clause_type, status, value, section, quote}; keep value short (under 20 words).
 status is PRESENT (clearly stated), NOT_FOUND (absent; value and quote must be null) or
 UNCERTAIN (wording unclear; keep the quote). quote MUST be copied verbatim from the text.
 Never invent a value. Return {"clauses": [...]}."""
@@ -95,12 +95,21 @@ class ContractAgent(AIWorker, ContractReviewPort):
         return task
 
     # ---- UC T01 --------------------------------------------------------
+    # Asking for all six clause types in one reply produced long, slow generations that the
+    # course model's proxy cut off (502); two types per call keeps every reply short.
+    EXTRACT_BATCHES = [(ClauseType.PARTIES, ClauseType.PAYMENT), (ClauseType.TERM, ClauseType.TERMINATION),
+                       (ClauseType.CONFIDENTIALITY, ClauseType.OBLIGATIONS)]
+
     async def extract(self, text: str) -> list[ContractClause]:
-        raw = await self.llm.complete_json("contract.extract", EXTRACT_SYSTEM, {"text": text})
-        try:
-            clauses = [ContractClause(**c) for c in raw["clauses"]]
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ContractError(f"extraction: invalid fields in model output ({exc})") from exc
+        clauses: list[ContractClause] = []
+        for batch in self.EXTRACT_BATCHES:
+            wanted = [ct.value for ct in batch]
+            raw = await self.llm.complete_json("contract.extract", EXTRACT_SYSTEM,
+                                               {"clause_types": wanted, "text": text})
+            try:
+                clauses += [ContractClause(**c) for c in raw["clauses"] if c.get("clause_type") in wanted]
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ContractError(f"extraction: invalid fields in model output ({exc})") from exc
         by_type = {c.clause_type: c for c in clauses}
         for ct in ClauseType:  # every clause type gets a record, absent ones as NOT_FOUND
             by_type.setdefault(ct, ContractClause(clause_type=ct, status=ClauseStatus.NOT_FOUND))
@@ -179,7 +188,10 @@ def _body_sentences(text: str) -> list[tuple[str, str]]:
 @mock_handler("contract.extract")
 def _mock_extract(payload: dict[str, Any]) -> dict[str, Any]:
     clauses = []
+    wanted = payload.get("clause_types") or list(_CLAUSE_KEYWORDS)
     for ctype, pattern in _CLAUSE_KEYWORDS.items():
+        if ctype not in wanted:
+            continue
         section = next((s for s in split_sections(payload["text"]) if re.search(pattern, s[1], re.I)), None)
         if section is None:
             clauses.append({"clause_type": ctype, "status": "NOT_FOUND"})
