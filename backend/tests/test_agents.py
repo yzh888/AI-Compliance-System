@@ -88,3 +88,39 @@ def test_contract_rejects_unsupported_quotation():
     store.seed()
     task = asyncio.run(ContractAgent(LyingLLM()).review("doc_coffee"))
     assert task.status.value == "Failed" and "unsupported quotation" in task.failure_reason
+
+
+def test_w01_reports_missing_security_headers():
+    from app.agents.cyber import CybersecurityAgent
+    from app.models.scan import Observation
+    agent = CybersecurityAgent.__new__(CybersecurityAgent)
+    obs = Observation(https_reachable=True, certificate_host_match=True, certificate_valid_until="2099-01-01",
+                      security_headers={"strict-transport-security": "max-age=31536000"})
+    findings, _ = agent._w01_w02(obs)
+    hdr = [f for f in findings if f.check == "W01"]
+    assert hdr and "Content-Security-Policy" in hdr[0].description and not hdr[0].urgent
+    obs.security_headers["content-security-policy"] = "default-src 'self'"
+    assert not [f for f in agent._w01_w02(obs)[0] if f.check == "W01"]
+    obs.security_headers = None
+    assert "W01: security headers could not be observed." in agent._w01_w02(obs)[1]
+
+
+def test_http_regulatory_feed_parses_rss_and_marks_failures():
+    import httpx
+    import pytest
+    from app.services.regulatory_feed import FileRegulatoryFeed, HttpRegulatoryFeed, SourceUnreachable
+    rss = """<?xml version="1.0"?><rss version="2.0"><channel><title>Regulator news</title>
+      <item><title>New award variation</title><link>https://example.gov.au/a1</link>
+      <guid>a1</guid><pubDate>Mon, 26 Oct 2026 09:00:00 +1100</pubDate>
+      <description>&lt;p&gt;Casual employees must be paid 175%.&lt;/p&gt;</description></item></channel></rss>"""
+
+    def handler(request):
+        return httpx.Response(200, text=rss) if "ok" in str(request.url) else httpx.Response(503)
+    feed = HttpRegulatoryFeed({"fwc": "https://ok.example/rss", "oaic": "https://down.example/rss"},
+                              FileRegulatoryFeed(), transport=httpx.MockTransport(handler))
+    items = asyncio.run(feed.fetch_updates("fwc", None))
+    assert items[0]["id"] == "a1" and items[0]["text"] == "Casual employees must be paid 175%."
+    assert items[0]["published"] == "2026-10-26T09:00:00"
+    with pytest.raises(SourceUnreachable):
+        asyncio.run(feed.fetch_updates("oaic", None))
+    assert asyncio.run(feed.fetch_updates("asbfeo", None))  # other sources still use the demo file
