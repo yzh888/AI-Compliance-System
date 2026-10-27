@@ -9,3 +9,5 @@ frontend/dist/
 .DS_Store
 .idea/
 .vscode/
+
+backend/real_llm_report.json

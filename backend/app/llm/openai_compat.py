@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Any
@@ -29,12 +30,31 @@ class OpenAICompatClient(LLMClient):
             ],
         }
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-            resp = await client.post(f"{self.base_url}/chat/completions", json=body,
-                                     headers={"Authorization": f"Bearer {self.api_key}"})
+            for attempt in range(MAX_RETRIES + 1):
+                resp = await client.post(f"{self.base_url}/chat/completions", json=body,
+                                         headers={"Authorization": f"Bearer {self.api_key}"})
+                # Free tiers (e.g. Groq) rate-limit bursts; parallel agents can hit that.
+                if resp.status_code == 400 and "response_format" in body and "response_format" in resp.text:
+                    body.pop("response_format")  # some providers do not support JSON mode; the prompt still asks for JSON
+                    continue
+                if resp.status_code not in RETRY_STATUS or attempt == MAX_RETRIES:
+                    break
+                await asyncio.sleep(_retry_delay(resp, attempt))
         if resp.status_code != 200:
             raise LLMError(f"{task}: provider returned HTTP {resp.status_code}: {resp.text[:200]}")
         content = resp.json()["choices"][0]["message"]["content"] or ""
         return _parse_json(content, task)
+
+
+MAX_RETRIES = 3
+RETRY_STATUS = {429, 500, 502, 503}
+
+
+def _retry_delay(resp: httpx.Response, attempt: int) -> float:
+    try:
+        return min(float(resp.headers.get("retry-after", "")), 20.0)
+    except ValueError:
+        return 2.0 * (attempt + 1)
 
 
 def _parse_json(content: str, task: str) -> dict[str, Any]:
