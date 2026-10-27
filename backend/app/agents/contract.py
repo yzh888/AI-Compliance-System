@@ -70,12 +70,13 @@ class ContractAgent(AIWorker, ContractReviewPort):
                 raise ContractError("input: document text is missing or unreadable")
 
             self._move(task, TaskStatus.EXTRACTING, case_id, f"Extracting clauses from {doc.filename}")
-            clauses = await self.extract(doc.text)
+            notes: list[str] = []
+            clauses = await self.extract(doc.text, notes)
 
             self._move(task, TaskStatus.CHECKING, case_id, "Checking clauses against C01-C03")
-            issues = await self._check(doc.text, clauses)
+            issues = await self._check(doc.text, clauses, notes)
             limitations = [f"Checked the whole text of {doc.filename} ({len(doc.text.split())} words) "
-                           "against C01-C03 only; this is not legal advice."]
+                           "against C01-C03 only; this is not legal advice.", *notes]
 
             if settings.contract_policy_compare_enabled and self.policy_port:
                 mismatches, note = await self._compare_with_policy(doc.text, clauses, doc.business_id)
@@ -85,7 +86,6 @@ class ContractAgent(AIWorker, ContractReviewPort):
             else:
                 limitations.append("F3 policy comparison was not performed.")
 
-            # TODO(Xinyu): expose task.result.clauses to the UI (GET /api/contract-tasks/{task_id}).
             task.result = ReviewResult(document_id=document_id, clauses=clauses, issues=issues,
                                        limitations=limitations)
             self._move(task, TaskStatus.COMPLETED, case_id,
@@ -101,41 +101,57 @@ class ContractAgent(AIWorker, ContractReviewPort):
     EXTRACT_BATCHES = [(ClauseType.PARTIES, ClauseType.PAYMENT), (ClauseType.TERM, ClauseType.TERMINATION),
                        (ClauseType.CONFIDENTIALITY, ClauseType.OBLIGATIONS)]
 
-    async def extract(self, text: str) -> list[ContractClause]:
+    async def extract(self, text: str, notes: list[str] | None = None) -> list[ContractClause]:
+        notes = notes if notes is not None else []
         clauses: list[ContractClause] = []
         for batch in self.EXTRACT_BATCHES:
             wanted = [ct.value for ct in batch]
             raw = await self.llm.complete_json("contract.extract", EXTRACT_SYSTEM,
                                                {"clause_types": wanted, "text": text})
-            try:
-                clauses += [ContractClause(**c) for c in raw["clauses"] if c.get("clause_type") in wanted]
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ContractError(f"extraction: invalid fields in model output ({exc})") from exc
-        by_type = {c.clause_type: c for c in clauses}
+            items = raw.get("clauses")
+            if not isinstance(items, list):
+                raise ContractError("extraction: model output has no 'clauses' list")
+            for item in items:
+                clause = _clause_from_model(item)
+                if clause is not None and clause.clause_type.value in wanted:
+                    clauses.append(clause)
+        by_type: dict[ClauseType, ContractClause] = {}
+        for c in clauses:
+            by_type.setdefault(c.clause_type, c)
         for ct in ClauseType:  # every clause type gets a record, absent ones as NOT_FOUND
             by_type.setdefault(ct, ContractClause(clause_type=ct, status=ClauseStatus.NOT_FOUND))
         for c in by_type.values():
             if c.status == ClauseStatus.NOT_FOUND:
                 c.value = c.quote = None
             elif not quote_in_source(c.quote, text):
-                raise ContractError(f"extraction: unsupported quotation for {c.clause_type.value}")
+                # Never show a quotation the document does not contain; keep the clause as uncertain.
+                notes.append(f"{c.clause_type.value}: the model's quotation was not verbatim, so it is shown as uncertain.")
+                c.status, c.quote = ClauseStatus.UNCERTAIN, None
         return [by_type[ct] for ct in ClauseType]
 
     # ---- UC T02 step 4 -------------------------------------------------
-    async def _check(self, text: str, clauses: list[ContractClause]) -> list[ContractIssue]:
+    async def _check(self, text: str, clauses: list[ContractClause],
+                     notes: list[str] | None = None) -> list[ContractIssue]:
+        notes = notes if notes is not None else []
         payload = {"text": text, "checklist": CHECKLIST,
                    "clauses": [c.model_dump(mode="json") for c in clauses]}
         raw = await self.llm.complete_json("contract.check", CHECK_SYSTEM + str(CHECKLIST), payload)
-        try:
-            issues = [ContractIssue(**{**i, "confidence": to_confidence(i.get("confidence"))}) for i in raw["issues"]]
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ContractError(f"analysis: invalid fields in model output ({exc})") from exc
-        for issue in issues:
-            if issue.issue_type == IssueType.MISSING:
-                continue  # an absence has no quote; its checked scope is in the limitations
-            for q in [issue.quote, *issue.extra_quotes]:
-                if not quote_in_source(q, text):
-                    raise ContractError(f"analysis: unsupported quotation in {issue.rule}")
+        items = raw.get("issues")
+        if not isinstance(items, list):
+            raise ContractError("analysis: model output has no 'issues' list")
+        issues = []
+        for item in items:
+            issue = _issue_from_model(item)
+            if issue is None:
+                notes.append(f"An issue returned by the model had unusable fields and was ignored: {str(item)[:120]}")
+                continue
+            if issue.issue_type != IssueType.MISSING and not all(
+                    quote_in_source(q, text) for q in [issue.quote, *issue.extra_quotes]):
+                # Only supported findings are reported (shared rule); drop this one and say so.
+                notes.append(f"{issue.rule}: the model's quotation was not found verbatim in the contract; "
+                             "the issue was not reported.")
+                continue
+            issues.append(issue)
         return issues
 
     # ---- optional F3 ---------------------------------------------------
@@ -163,6 +179,72 @@ class ContractAgent(AIWorker, ContractReviewPort):
     def _move(self, task: ContractReviewTask, status: TaskStatus, case_id: str | None, msg: str) -> None:
         task.status = status
         self.emit(case_id, status.value, msg)
+
+
+# ---- tolerant reading of model output --------------------------------------
+# A real model words fields loosely ('2. TERM', 'Missing', 'high'). Map what can be mapped
+# unambiguously; anything else is dropped and recorded as a limitation, never guessed.
+
+_TYPE_ORDER = sorted(ClauseType, key=lambda t: -len(t.value))  # 'termination' before 'term'
+_STATUS_WORDS = {"present": ClauseStatus.PRESENT, "found": ClauseStatus.PRESENT,
+                 "not_found": ClauseStatus.NOT_FOUND, "not found": ClauseStatus.NOT_FOUND,
+                 "absent": ClauseStatus.NOT_FOUND, "missing": ClauseStatus.NOT_FOUND,
+                 "uncertain": ClauseStatus.UNCERTAIN, "unclear": ClauseStatus.UNCERTAIN}
+_RULE_TYPE = {"C01": IssueType.MISSING, "C02": IssueType.AMBIGUOUS, "C03": IssueType.INCONSISTENT}
+
+
+def _clause_type(value: Any) -> ClauseType | None:
+    text = str(value or "").lower()
+    if "confidential" in text:
+        return ClauseType.CONFIDENTIALITY
+    if "obligation" in text or "deliver" in text or "service" in text:
+        return ClauseType.OBLIGATIONS
+    if "party" in text or "parties" in text:
+        return ClauseType.PARTIES
+    if "invoice" in text:
+        return ClauseType.PAYMENT
+    return next((t for t in _TYPE_ORDER if t.value in text), None)
+
+
+def _text(value: Any) -> str | None:
+    if value is None or value == "":
+        return None
+    return value if isinstance(value, str) else str(value)
+
+
+def _clause_from_model(item: Any) -> ContractClause | None:
+    if not isinstance(item, dict):
+        return None
+    ctype = _clause_type(item.get("clause_type"))
+    status = _STATUS_WORDS.get(str(item.get("status", "")).strip().lower().replace("-", "_"))
+    if ctype is None or status is None:
+        return None
+    return ContractClause(clause_type=ctype, status=status, value=_text(item.get("value")),
+                          section=_text(item.get("section")), quote=_text(item.get("quote")))
+
+
+def _issue_from_model(item: Any) -> ContractIssue | None:
+    if not isinstance(item, dict):
+        return None
+    match = re.search(r"\b(C0[1-3])\b", str(item.get("rule", "")).upper())
+    if not match:
+        return None
+    rule = match.group(1)
+    word = str(item.get("issue_type", "")).upper()
+    issue_type = next((t for t in IssueType if t.value in word), None) or _RULE_TYPE[rule]
+    extra = item.get("extra_quotes") or []
+    related = item.get("related_clauses") or []
+    try:
+        return ContractIssue(
+            rule=rule, issue_type=issue_type,
+            explanation=_text(item.get("explanation")) or _text(item.get("description")) or rule,
+            section=_text(item.get("section")), quote=_text(item.get("quote")),
+            extra_quotes=[q for q in ([extra] if isinstance(extra, str) else extra) if isinstance(q, str) and q],
+            related_clauses=list(dict.fromkeys(t for t in map(_clause_type,
+                                 [related] if isinstance(related, str) else related) if t)),
+            confidence=to_confidence(item.get("confidence"), 0.7))
+    except (TypeError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------------------

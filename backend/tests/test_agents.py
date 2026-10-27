@@ -52,6 +52,11 @@ class LyingLLM(LLMClient):
     model_name = "lying"
 
     async def _complete(self, task, system, payload):
+        if task == "contract.check":
+            return {"issues": [{"rule": "C03", "issue_type": "INCONSISTENT", "explanation": "7 vs 60 days",
+                                "quote": "The Customer must pay within 7 days.", "confidence": 0.9}]}
+        if task == "contract.policy_compare":
+            return {"mismatches": []}
         return {"clauses": [{"clause_type": "payment", "status": "PRESENT", "value": "7 days",
                              "quote": "The Customer must pay within 7 days."}]}
 
@@ -87,7 +92,13 @@ def test_failed_policy_assessment_is_retried_next_cycle():
 def test_contract_rejects_unsupported_quotation():
     store.seed()
     task = asyncio.run(ContractAgent(LyingLLM()).review("doc_coffee"))
-    assert task.status.value == "Failed" and "unsupported quotation" in task.failure_reason
+    # An invented quotation is never shown: the clause becomes UNCERTAIN without a quote and the
+    # issue built on it is not reported; both are recorded as limitations.
+    payment = next(c for c in task.result.clauses if c.clause_type.value == "payment")
+    assert payment.status.value == "UNCERTAIN" and payment.quote is None
+    assert task.result.issues == []
+    assert any("not verbatim" in n for n in task.result.limitations)
+    assert any("not found verbatim" in n for n in task.result.limitations)
 
 
 def test_w01_reports_missing_security_headers():
@@ -140,3 +151,53 @@ def test_confidence_words_and_percentages_from_a_real_model():
     assert to_confidence(None, 0.6) == 0.6 and to_confidence(90) == 0.9
     with pytest.raises(ValueError):
         to_confidence("certain")
+
+
+def test_contract_agent_tolerates_loosely_formatted_model_output():
+    """Shapes seen from the course model: '2. TERM', 'high', a non-verbatim quote, a bad item."""
+    from app.agents.contract import ContractAgent
+    from app.llm import LLMClient
+    from app.models.contract import ClauseStatus, TaskStatus
+
+    text = store.documents["doc_coffee"].text if "doc_coffee" in store.documents else None
+    if text is None:
+        store.seed()
+        text = store.documents["doc_coffee"].text
+
+    class Messy(LLMClient):
+        model_name = "messy"
+
+        async def _complete(self, task, system, payload):
+            if task == "contract.extract":
+                out = []
+                for t in payload["clause_types"]:
+                    if t == "termination":
+                        out.append({"clause_type": "Termination", "status": "not found"})
+                    elif t == "payment":
+                        out.append({"clause_type": "3. PAYMENT", "status": "Present", "value": 30,
+                                    "section": 3, "quote": "The Customer must pay each invoice within 30 days of the invoice date."})
+                    else:
+                        out.append({"clause_type": t, "status": "PRESENT", "quote": "a sentence that is not in the contract"})
+                return {"clauses": out}
+            if task == "contract.check":
+                return {"issues": [
+                    {"rule": "C02 - vague timing", "issue_type": "Ambiguous", "explanation": "promptly",
+                     "quote": "The Supplier must respond promptly to any quality complaint raised by the Customer.",
+                     "related_clauses": ["4. DELIVERY AND SERVICES"], "confidence": "high"},
+                    {"rule": "C01", "issue_type": "missing", "explanation": "no termination",
+                     "related_clauses": "2. TERM", "confidence": "85%"},
+                    {"rule": "C03", "issue_type": "INCONSISTENT", "explanation": "30 vs 60",
+                     "quote": "pay within thirty days", "confidence": 0.9},
+                    "not an object"]}
+            return {"mismatches": []}
+
+    agent = ContractAgent(Messy())
+    task = asyncio.run(agent.review("doc_coffee"))
+    assert task.status == TaskStatus.COMPLETED, task.failure_reason
+    clauses = {c.clause_type.value: c for c in task.result.clauses}
+    assert clauses["payment"].status == ClauseStatus.PRESENT and clauses["payment"].value == "30"
+    assert clauses["parties"].status == ClauseStatus.UNCERTAIN and clauses["parties"].quote is None
+    rules = {i.rule: i for i in task.result.issues}
+    assert set(rules) == {"C01", "C02"}                 # C03 had an unsupported quote
+    assert rules["C02"].confidence == 0.9 and rules["C01"].related_clauses[0].value == "term"
+    assert any("C03" in n for n in task.result.limitations)
