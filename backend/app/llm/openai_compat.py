@@ -32,8 +32,10 @@ class OpenAICompatClient(LLMClient):
                 {"role": "user", "content": build_user_message(payload)},
             ],
         }
-        if self.disable_thinking:  # vLLM / Qwen3 chat-template switch
-            body["chat_template_kwargs"] = {"enable_thinking": False}
+        if self.disable_thinking:
+            # Qwen3 "soft switch": the course proxy rejects extra request fields such as
+            # chat_template_kwargs, so the switch goes in the message itself.
+            body["messages"][1]["content"] += "\n/no_think"
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
