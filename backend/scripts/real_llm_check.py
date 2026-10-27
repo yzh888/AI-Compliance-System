@@ -66,21 +66,23 @@ def summarise_calls(calls) -> dict:
     return by_task
 
 
-async def wait(case_id: str, timeout_s: float = 300) -> None:
+async def wait(case_id: str, timeout_s: float = 900) -> bool:
+    """True when the case reached a final state, False if it is still running after timeout_s."""
     start = time.time()
     while store.cases[case_id].status not in DONE:
         if time.time() - start > timeout_s:
-            raise TimeoutError(f"case {case_id} still {store.cases[case_id].status}")
+            return False
         await asyncio.sleep(0.5)
+    return True
 
 
 async def run_case(name, request, info, expected) -> dict:
     case = team.manager.submit(AssessmentRequest(**request))
-    await wait(case.case_id)
-    if store.cases[case.case_id].status == CaseStatus.PENDING_INFORMATION and info:
+    finished = await wait(case.case_id)
+    if finished and store.cases[case.case_id].status == CaseStatus.PENDING_INFORMATION and info:
         team.manager.provide_information(case.case_id, info, None, None)
         await asyncio.sleep(0.2)
-        await wait(case.case_id)
+        finished = await wait(case.case_id)
     case = store.cases[case.case_id]
     outcomes = []
     for o in case.outcomes:
@@ -97,7 +99,8 @@ async def run_case(name, request, info, expected) -> dict:
         })
     calls = store.llm_traces.get(case.case_id, [])
     return {
-        "scenario": name, "status": case.status.value, "review_reasons": case.review_reasons,
+        "scenario": name, "status": case.status.value if finished else f"TIMED OUT in {case.status.value}",
+        "review_reasons": case.review_reasons,
         "missing_information": case.missing_information,
         "plan": [short(s.model_dump(mode="json"), 200) for s in getattr(case, "plan", []) or []],
         "risk_status": case.risk_assessment.status.value if case.risk_assessment else None,
@@ -129,17 +132,23 @@ async def run_policy() -> dict:
     }
 
 
-async def main(only: str | None) -> dict:
+def save(report: dict, out: str) -> None:
+    Path(out).write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+
+
+async def main(only: str | None, out: str) -> dict:
     store.seed()
     report = {"provider": settings.llm_provider, "model": settings.llm_model,
               "base_url": settings.llm_base_url, "results": []}
     if only in (None, "policy"):
         print("Running Policy Agent cycle …", flush=True)
         report["results"].append(await run_policy())
+        save(report, out)  # keep partial results if a later scenario fails
     if only in (None, "cases"):
         for name, request, info, expected in SCENARIOS:
             print(f"Running {name} …", flush=True)
             report["results"].append(await run_case(name, request, info, expected))
+            save(report, out)
     return report
 
 
@@ -152,7 +161,7 @@ if __name__ == "__main__":
         print("LLM_PROVIDER is 'mock'. Set LLM_PROVIDER=openai and a key in backend/.env first.")
         sys.exit(1)
     started = time.time()
-    rep = asyncio.run(main(args.only))
+    rep = asyncio.run(main(args.only, args.out))
     rep["seconds"] = round(time.time() - started, 1)
     Path(args.out).write_text(json.dumps(rep, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(f"\nModel: {rep['model']}  ({rep['seconds']} s)")

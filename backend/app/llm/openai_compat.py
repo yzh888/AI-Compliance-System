@@ -13,11 +13,14 @@ from .client import LLMClient, LLMError, build_user_message
 
 
 class OpenAICompatClient(LLMClient):
-    def __init__(self, base_url: str, api_key: str, model: str, timeout_s: float = 60):
+    def __init__(self, base_url: str, api_key: str, model: str, timeout_s: float = 60,
+                 disable_thinking: bool = False, max_tokens: int = 0):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model_name = model
         self.timeout_s = timeout_s
+        self.disable_thinking = disable_thinking
+        self.max_tokens = max_tokens
 
     async def _complete(self, task: str, system: str, payload: dict[str, Any]) -> dict[str, Any]:
         body = {
@@ -29,6 +32,10 @@ class OpenAICompatClient(LLMClient):
                 {"role": "user", "content": build_user_message(payload)},
             ],
         }
+        if self.disable_thinking:  # vLLM / Qwen3 chat-template switch
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        if self.max_tokens:
+            body["max_tokens"] = self.max_tokens
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
             for attempt in range(MAX_RETRIES + 1):
                 resp = await client.post(f"{self.base_url}/chat/completions", json=body,
@@ -47,7 +54,7 @@ class OpenAICompatClient(LLMClient):
 
 
 MAX_RETRIES = 3
-RETRY_STATUS = {429, 500, 502, 503}
+RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
 def _retry_delay(resp: httpx.Response, attempt: int) -> float:
