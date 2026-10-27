@@ -8,6 +8,7 @@ only touches this file.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from ..config import DATA_DIR
@@ -31,6 +32,8 @@ class Store:
         self.changes: dict[str, RegulatoryChange] = {}
         self.warnings: dict[str, PolicyWarning] = {}
         self.cycles: dict[str, MonitoringCycle] = {}
+        # (business_id, source_id, bulletin_id) already extracted, so later cycles skip them
+        self.processed_bulletins: set[tuple[str, str, str]] = set()
         self.llm_traces: dict[str, list[LLMCall]] = {}
         self.notifications: list[dict] = []
 
@@ -63,10 +66,17 @@ class Store:
 
     def find_change(self, business_id: str, source_id: str, clause: str,
                     version: str) -> RegulatoryChange | None:
+        key = (business_id, source_id, _norm(clause), _norm(version))
         for c in self.changes.values():
-            if (c.business_id, c.source_id, c.clause, c.version) == (business_id, source_id, clause, version):
+            if (c.business_id, c.source_id, _norm(c.clause), _norm(c.version)) == key:
                 return c
         return None
 
 
 store = Store()
+
+
+def _norm(value: str | None) -> str:
+    """'Clause 29.2' and '29.2' are the same clause: a real model words them differently each time."""
+    text = re.sub(r"\b(clause|section|s|cl)\b\.?", " ", (value or "").lower())
+    return re.sub(r"[^a-z0-9.]+", "", text)

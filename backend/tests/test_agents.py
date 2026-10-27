@@ -124,3 +124,10 @@ def test_http_regulatory_feed_parses_rss_and_marks_failures():
     with pytest.raises(SourceUnreachable):
         asyncio.run(feed.fetch_updates("oaic", None))
     assert asyncio.run(feed.fetch_updates("asbfeo", None))  # other sources still use the demo file
+
+
+def test_change_dedup_ignores_how_the_model_words_the_clause():
+    from app.services.store import _norm
+    assert _norm("Clause 29.2") == _norm("29.2") == _norm("cl. 29.2")
+    assert _norm("s 6D") == _norm("Section 6D")
+    assert _norm("29.2") != _norm("29.3")

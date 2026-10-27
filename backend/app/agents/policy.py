@@ -98,7 +98,14 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
             source.state, source.consecutive_failures, source.last_checked = SourceState.ACTIVE, 0, now()
             cycle.sources_checked.append(source.source_id)
             for bulletin in bulletins:
-                for change in await self._extract(source, bulletin, business_id, cycle):
+                seen_key = (business_id, source.source_id, str(bulletin.get("id")))
+                if seen_key in store.processed_bulletins:
+                    continue  # extracted in an earlier cycle; its changes are already recorded
+                extracted = await self._extract(source, bulletin, business_id, cycle)
+                if extracted is None:
+                    continue  # extraction failed: try this bulletin again next cycle
+                store.processed_bulletins.add(seen_key)
+                for change in extracted:
                     if store.find_change(business_id, change.source_id, change.clause, change.version):
                         continue  # de-duplicated by source, clause and version
                     store.changes[change.change_id] = change
@@ -127,14 +134,14 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
                                  f"{'suspended, operator notified' if source.state == SourceState.SUSPENDED else 'retry next cycle'}.")
 
     async def _extract(self, source: RegulatorySource, bulletin: dict, business_id: str,
-                       cycle: MonitoringCycle) -> list[RegulatoryChange]:
+                       cycle: MonitoringCycle) -> list[RegulatoryChange] | None:
         try:
             raw = await self.llm.complete_json("policy.extract_changes", EXTRACT_SYSTEM,
                                                {"source": source.name, "bulletin": bulletin})
             candidates = raw["changes"]
         except (LLMError, KeyError, TypeError) as exc:
             cycle.limitations.append(f"{bulletin.get('id')}: extraction failed ({exc}); no change recorded.")
-            return []
+            return None
         changes = []
         for c in candidates:
             if not quote_in_source(c.get("quotation"), bulletin["text"]):

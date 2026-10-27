@@ -301,6 +301,7 @@ def reset_policy(business_id: str):
         del store.changes[cid]
     for wid in [w.warning_id for w in store.warnings.values() if w.business_id == business_id]:
         del store.warnings[wid]
+    store.processed_bulletins = {k for k in store.processed_bulletins if k[0] != business_id}
     return {"ok": True}
 
 

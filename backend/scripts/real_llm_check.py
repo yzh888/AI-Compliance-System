@@ -37,7 +37,7 @@ DONE = {CaseStatus.PENDING_HUMAN_REVIEW, CaseStatus.RELEASED, CaseStatus.PENDING
 SCENARIOS = [
     ("cafe_full_assessment",
      dict(business_id="biz_cafe", document_ids=["doc_coffee"], website="demo://harbourbean"),
-     None, {"contract": {"C01", "C02", "C03", "F3"}, "cyber": {"W02", "W03"}}),
+     None, {"contract": {"C01", "C02", "C03", "F3"}, "cyber": {"W01", "W02", "W03"}}),
     ("cafe_clean_contract",
      dict(business_id="biz_cafe", document_ids=["doc_cleaning"], include_policy_outcomes=False),
      None, {"contract": set()}),
@@ -136,7 +136,7 @@ def save(report: dict, out: str) -> None:
     Path(out).write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
 
 
-async def main(only: str | None, out: str) -> dict:
+async def main(only: str | None, out: str, scenario: str | None = None) -> dict:
     store.seed()
     report = {"provider": settings.llm_provider, "model": settings.llm_model,
               "base_url": settings.llm_base_url, "results": []}
@@ -146,6 +146,8 @@ async def main(only: str | None, out: str) -> dict:
         save(report, out)  # keep partial results if a later scenario fails
     if only in (None, "cases"):
         for name, request, info, expected in SCENARIOS:
+            if scenario and name != scenario:
+                continue
             print(f"Running {name} …", flush=True)
             report["results"].append(await run_case(name, request, info, expected))
             save(report, out)
@@ -155,13 +157,16 @@ async def main(only: str | None, out: str) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", choices=["policy", "cases"])
+    parser.add_argument("--scenario", help="run only this case scenario, e.g. cafe_full_assessment")
     parser.add_argument("--out", default=str(BACKEND / "real_llm_report.json"))
     args = parser.parse_args()
     if settings.llm_provider == "mock":
         print("LLM_PROVIDER is 'mock'. Set LLM_PROVIDER=openai and a key in backend/.env first.")
         sys.exit(1)
     started = time.time()
-    rep = asyncio.run(main(args.only, args.out))
+    if args.scenario:
+        args.only = "cases"
+    rep = asyncio.run(main(args.only, args.out, args.scenario))
     rep["seconds"] = round(time.time() - started, 1)
     Path(args.out).write_text(json.dumps(rep, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(f"\nModel: {rep['model']}  ({rep['seconds']} s)")
