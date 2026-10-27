@@ -47,5 +47,3 @@ Percentages are left blank on purpose: the group decides them together. Each row
 - Stage 1 design of the Risk Analysis Agent (AR R01, R1–R3, UC-05, Figures R1–R3), which the Stage 2 Risk Agent implements.
 - Took part in the planning discussions in the week of 19–23 Oct.
 - Stage 2: *[fill in, e.g. SCRUM-50]*
-
-<!-- If the group used AI coding assistants, check the unit's academic integrity rules on whether this needs to be acknowledged. -->
