@@ -70,7 +70,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
           {c.status === "PendingInformation" && <InformationPanel c={c} onDone={load} />}
           {c.status === "PendingHumanReview" && <ReviewPanel c={c} onDone={load} />}
           {c.status === "Released" && (
-            <Card title="Released to the owner" actions={<a className="button" href={api.reportUrl(c.case_id)} target="_blank">Export PDF report</a>}>
+            <Card title="Released to the owner" actions={<><a className="button" href={api.reportPdfUrl(c.case_id)}>Download PDF report</a>{" "}<a className="button" href={api.reportUrl(c.case_id)} target="_blank">Print view</a></>}>
               <p>These results passed the Manager's release rules{c.decisions.length ? " and were approved by a human reviewer" : ""}.
                 An empty or short list is not a certificate of legal compliance.</p>
             </Card>

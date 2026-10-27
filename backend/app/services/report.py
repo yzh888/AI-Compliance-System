@@ -1,4 +1,4 @@
-"""Optional R3: printable report for a released case (the browser's 'Save as PDF')."""
+"""Optional R3: printable HTML report for a released case (a real PDF is in report_pdf.py)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ MODULE = {"contract": "Contract review", "cyber": "Website security & privacy",
           "policy": "Regulatory changes", "manager": "Coordination", "risk": "Risk analysis"}
 
 
-# TODO(Sharon): optional real PDF generation (e.g. reportlab); released cases only.
 def render_report(case: AssessmentCase, profile: BusinessProfile) -> str:
     ra = case.risk_assessment
     by_id = {f.finding_id: f for f in case.findings}

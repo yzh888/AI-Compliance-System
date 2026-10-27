@@ -51,6 +51,8 @@ def test_cafe_full_assessment_is_escalated(client):
                        json={"decision": "approve", "comment": "Checked against award."}).json()
     assert case["status"] == "Released"
     assert client.get(f"/api/cases/{case['case_id']}/report").status_code == 200
+    pdf = client.get(f"/api/cases/{case['case_id']}/report.pdf")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and len(pdf.content) > 2000
 
 
 def test_missing_information_then_resume(client):

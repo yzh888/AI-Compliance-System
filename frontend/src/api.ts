@@ -132,4 +132,5 @@ export const api = {
   resetPolicy: (businessId: string) => post(`/policy/reset?business_id=${businessId}`),
   eventsUrl: (id: string) => `/api/cases/${id}/events`,
   reportUrl: (id: string) => `/api/cases/${id}/report`,
+  reportPdfUrl: (id: string) => `/api/cases/${id}/report.pdf`,
 };
