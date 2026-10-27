@@ -131,3 +131,12 @@ def test_change_dedup_ignores_how_the_model_words_the_clause():
     assert _norm("Clause 29.2") == _norm("29.2") == _norm("cl. 29.2")
     assert _norm("s 6D") == _norm("Section 6D")
     assert _norm("29.2") != _norm("29.3")
+
+
+def test_confidence_words_and_percentages_from_a_real_model():
+    import pytest
+    from app.agents.evidence import to_confidence
+    assert to_confidence("high") == 0.9 and to_confidence("85%") == 0.85 and to_confidence(0.7) == 0.7
+    assert to_confidence(None, 0.6) == 0.6 and to_confidence(90) == 0.9
+    with pytest.raises(ValueError):
+        to_confidence("certain")

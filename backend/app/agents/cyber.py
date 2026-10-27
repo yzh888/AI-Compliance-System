@@ -20,7 +20,7 @@ from ..models.scan import ScanFinding, ScanStatus, WebScanResult, WebScanTask
 from ..services.store import store
 from ..services.web_observer import SECURITY_HEADERS, ObservationError, observe
 from .base import AIWorker, WebScanPort
-from .evidence import quote_in_source, sentences
+from .evidence import quote_in_source, sentences, to_confidence
 
 # TODO(Alex): tune PRIVACY_SYSTEM with a real model.
 PRIVACY_SYSTEM = """You are the Cybersecurity Agent. Compare a website's published privacy notice
@@ -131,13 +131,13 @@ class CybersecurityAgent(AIWorker, WebScanPort):
         findings = []
         if raw.get("missing_purposes"):
             findings.append(ScanFinding(
-                check="W03", confidence=float(raw.get("confidence", 0.6)),
+                check="W03", confidence=to_confidence(raw.get("confidence"), 0.6),
                 title="Privacy notice omits declared data purposes",
                 description="The notice does not mention: " + ", ".join(raw["missing_purposes"]) + ".",
                 evidence=raw.get("quote") or obs.privacy_notice_url))
         if not raw.get("contact_found"):
             findings.append(ScanFinding(
-                check="W03", confidence=float(raw.get("confidence", 0.6)),
+                check="W03", confidence=to_confidence(raw.get("confidence"), 0.6),
                 title="Privacy notice has no matching contact details",
                 description=f"The declared contact {profile.contact_email} is not in the privacy notice.",
                 evidence=raw.get("contact_quote") or obs.privacy_notice_url))

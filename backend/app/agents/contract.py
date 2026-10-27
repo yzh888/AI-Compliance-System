@@ -18,7 +18,7 @@ from ..models.contract import (ClauseStatus, ClauseType, ContractClause, Contrac
                                ContractReviewTask, IssueType, ReviewResult, TaskStatus)
 from ..services.store import store
 from .base import AIWorker, ContractReviewPort, PolicyMonitorPort
-from .evidence import quote_in_source, sentences, split_sections
+from .evidence import quote_in_source, sentences, split_sections, to_confidence
 
 CHECKLIST = {
     "C01": "MISSING: the document has no termination clause. Record the checked scope.",
@@ -36,7 +36,8 @@ Never invent a value. Return {"clauses": [...]}."""
 
 CHECK_SYSTEM = """You are the Contract Agent. Check the extracted clauses and the full text against
 this checklist and return {"issues": [{rule, issue_type, explanation, section, quote, extra_quotes,
-confidence, related_clauses}]}. issue_type is MISSING, AMBIGUOUS or INCONSISTENT. Every quote MUST be
+confidence, related_clauses}]}. issue_type is MISSING, AMBIGUOUS or INCONSISTENT. confidence is a
+number from 0.0 to 1.0 (not a word). Every quote MUST be
 verbatim from the text. Only report issues the text supports. Checklist: """
 
 POLICY_SYSTEM = """You are the Contract Agent. Compare the contract clauses with the applicable
@@ -126,7 +127,7 @@ class ContractAgent(AIWorker, ContractReviewPort):
                    "clauses": [c.model_dump(mode="json") for c in clauses]}
         raw = await self.llm.complete_json("contract.check", CHECK_SYSTEM + str(CHECKLIST), payload)
         try:
-            issues = [ContractIssue(**i) for i in raw["issues"]]
+            issues = [ContractIssue(**{**i, "confidence": to_confidence(i.get("confidence"))}) for i in raw["issues"]]
         except (KeyError, TypeError, ValueError) as exc:
             raise ContractError(f"analysis: invalid fields in model output ({exc})") from exc
         for issue in issues:
@@ -154,7 +155,7 @@ class ContractAgent(AIWorker, ContractReviewPort):
                 issues.append(ContractIssue(rule="F3", issue_type=IssueType.POLICY_MISMATCH,
                                             explanation=f"{m['explanation']} (rule: {m['rule_ref']})",
                                             quote=m["contract_quote"], extra_quotes=[m["rule_quote"]],
-                                            confidence=m["confidence"], related_clauses=[ClauseType.PAYMENT]))
+                                            confidence=to_confidence(m.get("confidence")), related_clauses=[ClauseType.PAYMENT]))
             return issues, None
         except (LLMError, KeyError, ValueError) as exc:
             return [], f"F3 comparison failed and was skipped ({exc})."

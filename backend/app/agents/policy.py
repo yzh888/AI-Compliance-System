@@ -23,7 +23,7 @@ from ..models.policy import (ChangeStatus, Citation, Impact, MonitoringCycle, Po
 from ..services.regulatory_feed import RegulatoryFeed, SourceUnreachable
 from ..services.store import store
 from .base import AIWorker, PolicyMonitorPort, ProfileProvider
-from .evidence import quote_in_source, sentences, split_sections
+from .evidence import quote_in_source, sentences, split_sections, to_confidence
 
 MAX_FAILURES = 3
 
@@ -178,7 +178,7 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
                                                                   "effective_date", "topic"}),
                 "sections": sections})
             impact = Impact(raw["impact"])
-            confidence = float(raw["confidence"])
+            confidence = to_confidence(raw["confidence"])
             matched = next((s for s in sections if s["section"] == str(raw.get("matched_section"))), None)
             if impact != Impact.NO_POLICY and (matched is None or not quote_in_source(raw.get("policy_quote"), matched["text"])):
                 raise PolicyError("unsupported policy quotation")
