@@ -237,11 +237,13 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
             change = store.changes[w.change_id]
             findings.append(Finding(
                 module=Module.POLICY, code=w.impact.value, category=change.topic, confidence=w.confidence,
-                legally_sensitive=change.topic in ("casual pay", "privacy") and w.impact == Impact.AFFECTED,
+                legally_sensitive=change.topic in ("casual pay", "superannuation", "contact outside hours", "privacy")
+                and w.impact == Impact.AFFECTED,
                 title=f"{change.title} ({w.impact.value.replace('_', ' ').lower()})",
                 description=w.action + (f" Deadline: {w.deadline}." if w.deadline else ""),
                 suggestion=w.suggestion,
-                evidence=[Evidence(source=c.source, quote=c.quote, reference=c.reference) for c in w.citations],
+                evidence=[Evidence(source=c.source, quote=c.quote, reference=c.reference, url=c.url)
+                          for c in w.citations],
                 checked_scope="; ".join(w.limitations) or None))
         status = SourceStatus.PARTIAL if cycle.unreachable_sources else SourceStatus.COMPLETED
         if not cycle.sources_checked:

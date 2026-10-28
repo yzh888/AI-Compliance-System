@@ -238,7 +238,7 @@ function FindingRow({ f }: { f: Finding }) {
       <p>{f.description}</p>
       {f.suggestion && <p className="suggestion">💡 {f.suggestion}</p>}
       {f.evidence.filter((e) => e.quote).map((e, i) => (
-        <blockquote key={i}>“{e.quote}” <cite>— {e.source}{e.reference ? `, ${e.reference}` : ""}</cite></blockquote>
+        <blockquote key={i}>“{e.quote}” <cite>— {e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.source}</a> : e.source}{e.reference ? `, ${e.reference}` : ""}</cite></blockquote>
       ))}
       {f.checked_scope && <p className="muted small">Checked: {f.checked_scope}</p>}
     </div>

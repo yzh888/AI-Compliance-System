@@ -9,7 +9,7 @@ export interface Business {
   contact_email: string | null; authorised_domains: string[];
 }
 export interface DocumentInfo { document_id: string; filename: string; doc_type: string; words: number }
-export interface Evidence { source: string; quote: string | null; reference: string | null }
+export interface Evidence { source: string; quote: string | null; reference: string | null; url?: string | null }
 export interface Finding {
   finding_id: string; module: Module; code: string; title: string; description: string; category: string;
   confidence: number; urgent: boolean; legally_sensitive: boolean; suggestion: string | null;

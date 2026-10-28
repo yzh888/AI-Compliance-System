@@ -44,6 +44,7 @@ class Evidence(BaseModel):
     source: str = Field(..., description="Document filename, regulation, URL or policy section")
     quote: Optional[str] = Field(None, description="Exact excerpt; must appear in the source text")
     reference: Optional[str] = Field(None, description="Section, clause number or link")
+    url: Optional[str] = Field(None, description="Page of the source, e.g. the regulator publication")
 
 
 class Finding(BaseModel):

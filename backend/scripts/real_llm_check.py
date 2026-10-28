@@ -169,6 +169,12 @@ if __name__ == "__main__":
     rep = asyncio.run(main(args.only, args.out, args.scenario))
     rep["seconds"] = round(time.time() - started, 1)
     Path(args.out).write_text(json.dumps(rep, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    # Keep every run as evidence for docs/evaluation.md (the latest one is also at --out).
+    archive = BACKEND.parent / "docs" / "evaluation" / "runs"
+    archive.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d-%H%M")
+    name = f"{stamp}-{rep['model']}{'-' + args.scenario if args.scenario else ''}.json".replace("/", "_")
+    (archive / name).write_text(json.dumps(rep, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(f"\nModel: {rep['model']}  ({rep['seconds']} s)")
     for r in rep["results"]:
         errors = sum(len(t["errors"]) for t in r["llm_calls"].values())
