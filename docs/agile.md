@@ -12,7 +12,7 @@ date it happened and the date it was logged.
 | Before 26 Oct | First agent interface contract drafted for a three-agent design (Regulatory Monitoring, Document Review, Business), with the open question whether to keep Cybersecurity and Risk Analysis | `ai-compliance-system/docs/agent-contract.md` draft |
 | Week of 19–23 Oct | Planning discussions: tech stack, task split, implementation approach, GitHub repo and Jira agreed. Coding blocked waiting for LLM API access | SCRUM-41, SCRUM-42 (logged 26 Oct) |
 | 26 Oct (Mon) | Jira backlog and two sprints created. Sprint 1 started. Framework, all five agents, UI, Docker and CI built and merged in four PRs | Jira, PR #1–#4, CI runs #1–#4 |
-| 27 – 28 Oct | Sprint 1 continues: every agent run end to end on the course model; ten measured runs, each followed by a fix; course feedback (Ed #93, #95) moved the demo from the mock to the course model and from invented to real regulator data | SCRUM-46 – 56, [evaluation.md](evaluation.md) |
+| 28 Oct | Sprint 1 continues: every agent run end to end on the course model; ten measured runs, each followed by a fix; course feedback (Ed #93, #95, read on 28 Oct) moved the demo from the mock to the course model and from invented to real regulator data | SCRUM-46 – 56, [evaluation.md](evaluation.md) |
 | 29 Oct – 1 Nov | Sprint 2: integration polish, clean-download test, rehearsal, contribution statement, Canvas upload | Sprint 2 in Jira |
 
 ## Sprints
@@ -51,7 +51,7 @@ remaining Definition-of-Done check written on it (SCRUM-12, 15, 25, 29, 33, 35, 
 | 26 Oct | GitHub Actions is not available on github.sydney.edu.au | CI runs on a private github.com mirror; the uni repo stays the main repo | SCRUM-15 |
 | 26 Oct | Review against UC P02 found failed assessments were never retried | Fixed with a regression test | SCRUM-45 |
 | 26 Oct | Review against the Definition of Done showed several stories were built but not fully verified | Kept them In Review with the remaining check written on each issue instead of closing them | SCRUM-12, 15, 25, 29, 33, 35 |
-| 27 Oct | Course staff (Ed #93): a mock or fake data in the demo loses marks; Ed #95: use the in-house model | Demo switched to the course model; the mock is kept for tests and CI only | SCRUM-51 |
+| 26–28 Oct | Course staff answers on Ed (posted 26 Oct, read by the team 28 Oct): #93 a mock or fake data in the demo loses marks; #95 use the in-house model | Demo switched to the course model; the mock is kept for tests and CI only | SCRUM-51 |
 | 28 Oct | First runs on the course model failed in new ways (proxy timeouts, reasoning output, loosely formatted fields) | One change per run, measured each time; the failure modes became regression tests | SCRUM-52 – 55 |
 | 28 Oct | The demo's regulator bulletins were invented | Replaced with verbatim excerpts from official regulator pages, each with its URL | SCRUM-23 |
 
@@ -60,7 +60,7 @@ remaining Definition-of-Done check written on it (SCRUM-12, 15, 25, 29, 33, 35, 
 | When | Feedback from | What changed |
 |---|---|---|
 | 26 Oct | Self-review of the code against the Stage 1 use cases | Retry bug fixed (SCRUM-45); conflict detection added (SCRUM-44) |
-| 27 Oct | Course staff answers on Ed (#93, #95) | Demo on the course model; real regulator data (SCRUM-51, SCRUM-23) |
+| 28 Oct | Course staff answers on Ed (#93, #95) | Demo on the course model; real regulator data (SCRUM-51, SCRUM-23) |
 | 28 Oct | Ten measured runs on the course model ([evaluation.md](evaluation.md)) | Batching, reasoning switch, tolerant reading of model output, de-duplication; from no complete café run to 28 of 28 calls succeeding (SCRUM-52 – 54) |
 | Sprint 1 review (28 Oct) | Team review of the real-model demo | *fill in after the review* |
 | Sprint 2 review (1 Nov) | Rehearsal from a clean download | *fill in after the rehearsal* |
