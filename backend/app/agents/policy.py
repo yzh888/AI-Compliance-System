@@ -127,9 +127,13 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         await asyncio.gather(*[self._screen_and_assess(c, profile, cycle, case_id) for c in fresh])
 
         cycle.finished_at = now()
-        self.emit(case_id, "CycleCompleted",
-                  f"{len(cycle.new_changes)} new change(s), {len(cycle.warnings)} warning(s), "
-                  f"{len(cycle.unreachable_sources)} unreachable source(s)")
+        active = len(store.warnings_for(business_id))
+        if cycle.new_changes or cycle.unreachable_sources:
+            summary = (f"{len(cycle.new_changes)} new change(s), {len(cycle.warnings)} new warning(s), "
+                       f"{len(cycle.unreachable_sources)} unreachable source(s)")
+        else:  # e.g. a case started after the daily cycle had already read every publication
+            summary = (f"No new publications since the last cycle ({len(cycle.sources_checked)} source(s) checked)")
+        self.emit(case_id, "CycleCompleted", f"{summary}; {active} active warning(s) for {profile.name}")
         return cycle
 
     def _sources_for(self, profile: BusinessProfile) -> list[RegulatorySource]:
