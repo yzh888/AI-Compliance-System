@@ -38,8 +38,8 @@ def test_cafe_full_assessment_is_escalated(client):
     assert case["status"] == "PendingHumanReview"
     codes = {f["code"] for f in case["findings"]}
     assert {"C01", "C02", "C03"} <= codes          # contract checklist
-    assert "F3" in codes                           # contract vs payment-times rule
-    assert "AFFECTED" in codes                     # Sunday loading vs rostering policy s.4
+    assert "F3" in codes                           # supplier-only price change vs unfair contract terms rule
+    assert "AFFECTED" in codes                     # e.g. Payday Super vs quarterly super in the pay policy
     assert {"W02", "W03"} <= codes                 # trackers without consent, privacy notice gaps
     assert case["risk_assessment"]["status"] == "Completed"
     assert case["risk_assessment"]["ranked_risks"][0]["severity"] == 3
@@ -81,12 +81,13 @@ def test_unauthorised_website_fails_scan(client):
 def test_policy_relevance_screening(client):
     changes = client.get("/api/policy/changes", params={"business_id": "biz_cafe"}).json()
     by_title = {c["title"]: c for c in changes}
-    assert by_title["Mining Award: underground allowance"]["status"] == "Discarded"
-    assert by_title["WHS: health and safety representatives"]["status"] == "Discarded"
-    assert by_title["Hospitality Award: casual Sunday loading"]["status"] == "WarningIssued"
+    assert by_title["Scams Prevention Framework for banks, telcos and digital platforms"]["status"] == "Discarded"
+    assert by_title["Gender equality reporting for employers with 100 or more employees"]["status"] == "Discarded"
+    assert by_title["Payday Super: new rules starting 1 July 2026"]["status"] == "WarningIssued"
     warnings = client.get("/api/policy/warnings", params={"business_id": "biz_cafe"}).json()
-    affected = next(w for w in warnings if w["impact"] == "AFFECTED" and "150%" in w["citations"][1]["quote"])
-    assert affected["suggestion"] and not affected["review_recommended"]
+    payday = next(w for w in warnings if w["impact"] == "AFFECTED" and "quarterly" in w["citations"][1]["quote"])
+    assert payday["suggestion"] and not payday["review_recommended"]
+    assert payday["citations"][0]["url"].startswith("https://www.fairwork.gov.au/")  # real source, real page
     no_policy = [w for w in warnings if w["impact"] == "NO_POLICY"]
     assert no_policy and all(w["review_recommended"] for w in no_policy)  # 0.70 < t = 0.75
 
@@ -128,15 +129,15 @@ def test_conflict_between_policy_and_other_agent_is_escalated(client):
     from app.models.policy import ChangeStatus
 
     payment = next(c for c in store.changes.values()
-                   if c.business_id == "biz_cafe" and c.topic == "payment terms")
+                   if c.business_id == "biz_cafe" and c.topic == "unfair contract terms")
     old_status, payment.status = payment.status, ChangeStatus.UP_TO_DATE
     try:
         case = AssessmentCase(request=AssessmentRequest(business_id="biz_cafe"))
         case.outcomes = [SourceOutcome(module=Module.CONTRACT, status=SourceStatus.COMPLETED, findings=[
-            Finding(module=Module.CONTRACT, code="F3", title="Policy mismatch", description="60 > 30 days",
-                    category="payment terms", confidence=0.9)])]
+            Finding(module=Module.CONTRACT, code="F3", title="Possible unfair contract term",
+                    description="supplier-only price change", category="unfair contract terms", confidence=0.9)])]
         reasons = ComplianceManagerAgent._conflicts(None, case)
-        assert reasons and "Conflicting results on payment terms" in reasons[0]
+        assert reasons and "Conflicting results on unfair contract terms" in reasons[0]
     finally:
         payment.status = old_status
 

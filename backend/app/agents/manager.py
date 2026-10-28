@@ -206,8 +206,10 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
             quotes = [q for q in [i.quote, *i.extra_quotes] if q]
             findings.append(Finding(
                 module=Module.CONTRACT, code=i.rule, confidence=i.confidence,
-                category="payment terms" if i.issue_type == IssueType.POLICY_MISMATCH else "contract",
-                title=f"{i.issue_type.value.replace('_', ' ').title()}: {', '.join(c.value for c in i.related_clauses) or 'clause'}",
+                category="unfair contract terms" if i.issue_type == IssueType.POLICY_MISMATCH else "contract",
+                title=(f"Possible unfair contract term: {', '.join(c.value for c in i.related_clauses) or 'clause'}"
+                       if i.issue_type == IssueType.POLICY_MISMATCH else
+                       f"{i.issue_type.value.replace('_', ' ').title()}: {', '.join(c.value for c in i.related_clauses) or 'clause'}"),
                 description=i.explanation,
                 evidence=[Evidence(source=name, quote=q, reference=i.section) for q in quotes],
                 checked_scope=f"Whole text of {name}" if i.issue_type == IssueType.MISSING else None))

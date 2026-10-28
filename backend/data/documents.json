@@ -3,5 +3,6 @@
   {"document_id": "doc_cleaning", "business_id": "biz_cafe", "filename": "sparkle_cleaning_agreement.txt", "doc_type": "contract", "file": "sparkle_cleaning_agreement.txt"},
   {"document_id": "doc_roster", "business_id": "biz_cafe", "filename": "rostering_and_pay_policy.txt", "doc_type": "policy", "file": "rostering_and_pay_policy.txt"},
   {"document_id": "doc_privacy", "business_id": "biz_cafe", "filename": "privacy_policy.txt", "doc_type": "policy", "file": "privacy_policy.txt"},
+  {"document_id": "doc_customer", "business_id": "biz_cafe", "filename": "customer_policy.txt", "doc_type": "policy", "file": "customer_policy.txt"},
   {"document_id": "doc_packaging", "business_id": "biz_shop", "filename": "ecopack_supply_agreement.txt", "doc_type": "contract", "file": "ecopack_supply_agreement.txt"}
 ]

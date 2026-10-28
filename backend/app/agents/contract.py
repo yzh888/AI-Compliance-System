@@ -40,6 +40,8 @@ confidence, related_clauses}]}. issue_type is MISSING, AMBIGUOUS or INCONSISTENT
 number from 0.0 to 1.0 (not a word). Every quote MUST be
 verbatim from the text. Only report issues the text supports. Checklist: """
 
+F3_TOPIC = "unfair contract terms"  # the regulatory topic a supplier contract is compared with (F3)
+
 POLICY_SYSTEM = """You are the Contract Agent. Compare the contract clauses with the applicable
 regulatory rules. Return {"mismatches": [{rule_ref, explanation, contract_quote, rule_quote,
 confidence}]} for clauses that conflict with a rule. Quotes MUST be verbatim."""
@@ -157,7 +159,7 @@ class ContractAgent(AIWorker, ContractReviewPort):
     # ---- optional F3 ---------------------------------------------------
     async def _compare_with_policy(self, text: str, clauses: list[ContractClause],
                                    business_id: str) -> tuple[list[ContractIssue], str | None]:
-        rules = self.policy_port.get_applicable_rules("payment terms", business_id)
+        rules = self.policy_port.get_applicable_rules(F3_TOPIC, business_id)
         if not rules:
             return [], "F3: no applicable policy rules were available, comparison not performed."
         payload = {"clauses": [c.model_dump(mode="json") for c in clauses], "text": text,
@@ -326,15 +328,14 @@ def _mock_check(payload: dict[str, Any]) -> dict[str, Any]:
 def _mock_policy_compare(payload: dict[str, Any]) -> dict[str, Any]:
     mismatches = []
     for rule in payload["rules"]:
-        limit = re.search(r"(\d+)\s+(?:calendar\s+)?days", rule["quotation"])
-        if not limit:
-            continue
+        rule_quote = next((s for s in sentences(rule["quotation"]) if re.search(r"change the terms", s)),
+                          rule["quotation"])
         for _, s in _body_sentences(payload["text"]):
-            m = re.search(r"(\d+)\s+days", s)
-            if m and re.search(r"invoice|pay", s, re.I) and int(m.group(1)) > int(limit.group(1)):
-                mismatches.append({"rule_ref": rule["ref"], "contract_quote": s, "rule_quote": rule["quotation"],
-                                   "confidence": 0.68,
-                                   "explanation": f"Contract allows {m.group(1)} days but the rule sets "
-                                                  f"{limit.group(1)} days."})
+            if re.search(r"\bmay (change|vary|increase)\b.*\b(price|fees?|terms)\b", s, re.I):
+                mismatches.append({"rule_ref": rule["ref"], "contract_quote": s, "rule_quote": rule_quote,
+                                   "confidence": 0.74,
+                                   "explanation": "Only the supplier can change the price, and the customer has no "
+                                                  "matching right to exit; this is the kind of one-sided term the "
+                                                  "unfair contract terms rule targets."})
                 break
     return {"mismatches": mismatches}

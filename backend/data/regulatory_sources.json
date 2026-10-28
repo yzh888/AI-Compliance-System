@@ -1,8 +1,32 @@
 [
-  {"source_id": "fwc", "name": "Fair Work Commission - award variations", "url": "https://www.fwc.gov.au/awards-and-agreements/awards/award-variations", "jurisdiction": "Cth"},
-  {"source_id": "oaic", "name": "OAIC - Privacy Act updates", "url": "https://www.oaic.gov.au/privacy", "jurisdiction": "Cth"},
-  {"source_id": "asbfeo", "name": "ASBFEO - Payment Times", "url": "https://www.asbfeo.gov.au/", "jurisdiction": "Cth"},
-  {"source_id": "safework", "name": "Safe Work Australia - model WHS laws", "url": "https://www.safeworkaustralia.gov.au/", "jurisdiction": "Cth"},
-  {"source_id": "nsw_ft", "name": "NSW Fair Trading - consumer rules", "url": "https://www.fairtrading.nsw.gov.au/", "jurisdiction": "NSW"},
-  {"source_id": "vic_cav", "name": "Consumer Affairs Victoria", "url": "https://www.consumer.vic.gov.au/", "jurisdiction": "VIC"}
+  {
+    "source_id": "fwo",
+    "name": "Fair Work Ombudsman - news",
+    "url": "https://www.fairwork.gov.au/newsroom",
+    "jurisdiction": "Cth"
+  },
+  {
+    "source_id": "oaic",
+    "name": "OAIC - Australian Privacy Principles guidelines",
+    "url": "https://www.oaic.gov.au/privacy/australian-privacy-principles-guidelines",
+    "jurisdiction": "Cth"
+  },
+  {
+    "source_id": "accc",
+    "name": "ACCC - guidance for business",
+    "url": "https://www.accc.gov.au/business",
+    "jurisdiction": "Cth"
+  },
+  {
+    "source_id": "asic",
+    "name": "ASIC - Scams Prevention Framework",
+    "url": "https://www.asic.gov.au/regulatory-resources/scams/scams-prevention-framework",
+    "jurisdiction": "Cth"
+  },
+  {
+    "source_id": "wgea",
+    "name": "WGEA - gender equality reporting",
+    "url": "https://www.wgea.gov.au/reporting",
+    "jurisdiction": "Cth"
+  }
 ]

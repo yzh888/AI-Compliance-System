@@ -172,7 +172,7 @@ _SCALE = {  # code -> (severity, ease, rationale)
     "NO_POLICY": (2, 2, "No internal policy covers this rule, so staff have no guidance."),
     "W02": (2, 3, "Tracking without consent can breach privacy expectations; a consent banner is quick to add."),
     "W03": (2, 3, "An incomplete privacy notice is a material transparency gap that is easy to update."),
-    "F3": (2, 2, "The contract conflicts with a current rule and needs renegotiation."),
+    "F3": (2, 2, "A one-sided term may be unfair under the current rules and needs renegotiation with the supplier."),
 }
 
 

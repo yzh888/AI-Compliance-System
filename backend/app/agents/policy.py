@@ -27,19 +27,23 @@ from .evidence import quote_in_source, sentences, split_sections, to_confidence
 
 MAX_FAILURES = 3
 
-TOPIC_KEYWORDS = {
+TOPIC_KEYWORDS = {  # most specific first: the first topic whose keyword appears wins
+    "unfair contract terms": ["unfair contract", "standard form contract", "change the terms", "price changes"],
+    "superannuation": ["superannuation", "super contributions"],
+    "contact outside hours": ["right to disconnect", "outside their working hours", "outside their rostered",
+                              "contact outside", "reply to messages"],
     "casual pay": ["casual", "sunday", "penalty", "loading", "roster", "pay rate"],
-    "privacy": ["privacy", "personal information", "personal data", "customer data"],
+    "privacy": ["privacy", "personal information", "personal data", "customer data", "automated"],
+    "consumer law": ["gift card", "refund", "consumer guarantee", "total price", "delivery fee", "price"],
     "payment terms": ["payment", "invoice", "supplier"],
     "workplace safety": ["safety", "hazard", "incident"],
-    "consumer law": ["gift card", "refund", "consumer guarantee", "total price"],
 }
 
-# TODO(Zihao): tune EXTRACT_SYSTEM, IMPACT_SYSTEM and SUGGEST_SYSTEM with a real model.
 EXTRACT_SYSTEM = """You are the Policy Agent of a small-business compliance system. From one official
 regulatory bulletin, extract each new or amended rule as {title, clause, version, effective_date
-(YYYY-MM-DD or null), quotation (verbatim sentence from the bulletin), topic (one of: casual pay,
-privacy, payment terms, workplace safety, other), applies_to: {states: [...] or ["ALL"],
+(YYYY-MM-DD or null), quotation (verbatim sentence from the bulletin), topic (one of: unfair contract terms,
+superannuation, contact outside hours, casual pay, privacy, consumer law, payment terms, workplace safety,
+other), applies_to: {states: [...] or ["ALL"],
 industries: [...] or ["ALL"], min_employees: int or null, requires_casuals: bool,
 requires_personal_data: bool}}. Return {"changes": [...]}. Never invent a clause or date."""
 
@@ -150,7 +154,8 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
             try:
                 changes.append(RegulatoryChange(business_id=business_id, source_id=source.source_id,
                                                 version=c.get("version") or bulletin["id"],
-                                                **{k: v for k, v in c.items() if k != "version"}))
+                                                url=bulletin.get("url"),
+                                                **{k: v for k, v in c.items() if k not in ("version", "url")}))
             except ValueError as exc:
                 cycle.limitations.append(f"{bulletin.get('id')}: invalid change fields ({exc}).")
         return changes
@@ -193,7 +198,7 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
             return None
 
         source = store.sources[change.source_id]
-        citations = [Citation(source=source.name, reference=change.clause, quote=change.quotation, url=source.url)]
+        citations = [Citation(source=source.name, reference=change.clause, quote=change.quotation, url=change.url or source.url)]
         if matched:
             citations.append(Citation(source=matched["filename"], reference=f"s.{matched['section']} {matched['heading']}",
                                       quote=raw["policy_quote"]))
@@ -283,13 +288,14 @@ def _mock_extract(payload: dict[str, Any]) -> dict[str, Any]:
     b = payload["bulletin"]
     text = b["text"]
     clause = re.search(r"(?:clause|cl\.|section|s\.)\s*([\d.]+[A-Z]?)", text, re.I)
-    effective = re.search(r"effective (?:from |on )?(\d{1,2} \w+ \d{4})", text, re.I)
+    effective = re.search(r"(?i:effective (?:from |on )?|from |came into effect on |on or after )(\d{1,2} [A-Z]\w+ \d{4})", text)
     quotation = next((s for s in sentences(text) if re.search(r"\b(must|will|is increased|are required)\b", s)),
                      sentences(text)[0])
     lowered = text.lower()
     topic = next((t for t, kws in TOPIC_KEYWORDS.items() if any(k in lowered for k in kws)), "other")
     states = [s for s in _STATES if re.search(rf"\b{s}\b", text)] or ["ALL"]
-    industries = ["hospitality"] if "hospitality" in lowered else ["mining"] if "mining" in lowered else ["ALL"]
+    industries = (["banking", "telecommunications", "digital platforms"] if "banks" in lowered
+                  else ["hospitality"] if "hospitality" in lowered else ["ALL"])
     min_emp = re.search(r"(\d+) or more employees", text)
     return {"changes": [{
         "title": b["title"], "clause": f"cl. {clause.group(1)}" if clause else "general",
@@ -310,8 +316,10 @@ def _mock_impact(payload: dict[str, Any]) -> dict[str, Any]:
                 "deadline": change.get("effective_date"),
                 "action": f"Create an internal policy covering {change['topic']} ({change['clause']})."}
     new_values = set(re.findall(r"\d+%|\$\d+(?:\.\d+)?|\d+ days", change["quotation"]))
-    words = {w for w in re.findall(r"[a-z]{5,}", change["quotation"].lower())}
-    best = max(sections, key=lambda s: len(words & set(re.findall(r"[a-z]{5,}", s["text"].lower()))))
+    def stems(text: str) -> set[str]:  # crude stemming: 'prices'/'price', 'decide'/'decision' share a prefix
+        return {w[:5] for w in re.findall(r"[a-z]{5,}", text.lower())}
+    words = stems(f"{change['title']} {change['quotation']}")
+    best = max(sections, key=lambda s: len(words & stems(f"{s['heading']} {s['text']}")))
     old_values = set(re.findall(r"\d+%|\$\d+(?:\.\d+)?|\d+ days", best["text"]))
     quote = next((s for s in sentences(best["text"]) if old_values and any(v in s for v in old_values)),
                  sentences(best["text"])[0])

@@ -81,7 +81,7 @@ def test_failed_policy_assessment_is_retried_next_cycle():
     llm = FlakyLLM(latency_s=0)
     team = build_team(llm)
     asyncio.run(team.policy.run_cycle("biz_cafe"))
-    sunday = next(c for c in store.changes.values() if "Sunday" in c.title)
+    sunday = next(c for c in store.changes.values() if "Payday Super" in c.title)
     assert sunday.status == ChangeStatus.DETECTED  # failed, kept for retry
 
     llm.broken = False
@@ -134,7 +134,7 @@ def test_http_regulatory_feed_parses_rss_and_marks_failures():
     assert items[0]["published"] == "2026-10-26T09:00:00"
     with pytest.raises(SourceUnreachable):
         asyncio.run(feed.fetch_updates("oaic", None))
-    assert asyncio.run(feed.fetch_updates("asbfeo", None))  # other sources still use the demo file
+    assert asyncio.run(feed.fetch_updates("accc", None))  # other sources still use the captured file
 
 
 def test_change_dedup_ignores_how_the_model_words_the_clause():

@@ -20,3 +20,6 @@ The Supplier will issue an invoice on delivery, and the Customer will pay the in
 
 7. GENERAL
 This agreement is governed by the laws of New South Wales.
+
+8. PRICE CHANGES
+The Supplier may change the price of the coffee beans at any time by giving notice to the Customer.
