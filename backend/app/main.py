@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -22,6 +22,7 @@ from .services.events import event_bus
 from .services.ingestion import UnreadableDocument, extract_text
 from .services.regulatory_feed import regulatory_feed
 from .services.report import render_report
+from .services.report_pdf import render_report_pdf
 from .services.scheduler import policy_cycle_loop
 from .services.store import store
 
@@ -224,6 +225,17 @@ def case_report(case_id: str):
     return render_report(case, store.profiles[case.request.business_id])
 
 
+@app.get("/api/cases/{case_id}/report.pdf")
+def case_report_pdf(case_id: str):
+    """Optional R3: the same report as a downloadable PDF file, only for released results."""
+    case = _case(case_id)
+    if case.status != CaseStatus.RELEASED:
+        raise HTTPException(409, "only released results can be exported")
+    pdf = render_report_pdf(case, store.profiles[case.request.business_id])
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="compliance-report-{case_id}.pdf"'})
+
+
 @app.get("/api/notifications")
 def notifications():
     return store.notifications[:20]
@@ -289,6 +301,7 @@ def reset_policy(business_id: str):
         del store.changes[cid]
     for wid in [w.warning_id for w in store.warnings.values() if w.business_id == business_id]:
         del store.warnings[wid]
+    store.processed_bulletins = {k for k in store.processed_bulletins if k[0] != business_id}
     return {"ok": True}
 
 

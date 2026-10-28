@@ -1,0 +1,513 @@
+{
+  "provider": "openai",
+  "model": "campus-qwen",
+  "base_url": "http://10.167.60.148:8000/v1",
+  "results": [
+    {
+      "scenario": "policy_cycle_cafe",
+      "cycle": {
+        "sources_checked": [
+          "fwo",
+          "oaic",
+          "accc",
+          "asic",
+          "wgea"
+        ],
+        "unreachable": [],
+        "new_changes": 8,
+        "warnings": 6,
+        "limitations": []
+      },
+      "change_status": {
+        "WarningIssued": 6,
+        "Discarded": 2
+      },
+      "changes": [
+        {
+          "title": "Right to disconnect for small business employees",
+          "topic": "contact outside hours",
+          "status": "WarningIssued",
+          "discard_reason": null
+        },
+        {
+          "title": "Payday Super: new rules starting 1 July 2026",
+          "topic": "superannuation",
+          "status": "WarningIssued",
+          "discard_reason": null
+        },
+        {
+          "title": "APP 1: privacy policies must explain automated decisions that use personal information",
+          "topic": "privacy",
+          "status": "WarningIssued",
+          "discard_reason": null
+        },
+        {
+          "title": "Gift cards must be redeemable for at least 3 years",
+          "topic": "consumer law",
+          "status": "WarningIssued",
+          "discard_reason": null
+        },
+        {
+          "title": "Display total price as a single figure",
+          "topic": "consumer law",
+          "status": "WarningIssued",
+          "discard_reason": null
+        },
+        {
+          "title": "Unfair contract terms in standard form contracts are banned",
+          "topic": "unfair contract terms",
+          "status": "WarningIssued",
+          "discard_reason": null
+        },
+        {
+          "title": "Scams Prevention Framework requirement",
+          "topic": "consumer law",
+          "status": "Discarded",
+          "discard_reason": "applies to banks, telecommunications providers, digital platforms providing regulated services, business is 'hospitality (cafe)'"
+        },
+        {
+          "title": "Gender equality reporting for employers with 100 or more employees",
+          "topic": "other",
+          "status": "Discarded",
+          "discard_reason": "applies from 100 employees, business has 6"
+        }
+      ],
+      "warnings": [
+        {
+          "impact": "AFFECTED",
+          "confidence": 0.98,
+          "review_recommended": false,
+          "suggestion": "Update the superannuation policy to say that from 1 July 2026, superannuation contributions must be paid at the same time as wages and must reach each employee’s nominated super account within 7 busin…"
+        },
+        {
+          "impact": "AFFECTED",
+          "confidence": 0.98,
+          "review_recommended": false,
+          "suggestion": "Update your gift card policy to say that gift cards purchased on or after 1 November 2019 must be redeemable for at least 3 years from the date they were supplied or purchased, instead of 12 months."
+        },
+        {
+          "impact": "AFFECTED",
+          "confidence": 0.92,
+          "review_recommended": false,
+          "suggestion": "From 26 August 2025, staff are not required to reply to manager messages within one hour outside their rostered shifts. They may be contacted outside hours only for a genuine, narrowly defined emergen…"
+        },
+        {
+          "impact": "NO_POLICY",
+          "confidence": 1.0,
+          "review_recommended": false,
+          "suggestion": "Add a short policy section on unfair contract terms: before signing or renewing customer or supplier contracts, check that the terms are fair and not one-sided, and get advice if a term seems unfair, …"
+        },
+        {
+          "impact": "AFFECTED",
+          "confidence": 0.85,
+          "review_recommended": false,
+          "suggestion": "Update your online ordering page so each menu item shows one total price that includes the $4.50 delivery fee, or show a single total price before checkout."
+        },
+        {
+          "impact": "AFFECTED",
+          "confidence": 0.9,
+          "review_recommended": false,
+          "suggestion": "Update the privacy policy to say: From 10 December 2026, our loyalty software may use your personal information to automatically decide which discount offers you receive. We will explain the general l…"
+        }
+      ],
+      "mock_reference": "Mining Award + WHS representatives Discarded; Hospitality Sunday loading -> AFFECTED with suggestion; NO_POLICY warnings review_recommended",
+      "llm_calls": {
+        "policy.extract_changes": {
+          "calls": 8,
+          "errors": [],
+          "avg_ms": 34193
+        },
+        "policy.impact": {
+          "calls": 6,
+          "errors": [],
+          "avg_ms": 7545
+        },
+        "policy.suggest": {
+          "calls": 6,
+          "errors": [],
+          "avg_ms": 5581
+        }
+      },
+      "failed_calls_detail": [],
+      "seconds": 90.5
+    },
+    {
+      "scenario": "cafe_full_assessment",
+      "status": "PendingHumanReview",
+      "review_reasons": [
+        "Legally sensitive finding.",
+        "High-impact risk.",
+        "Finding below confidence 0.6."
+      ],
+      "missing_information": [],
+      "plan": [
+        "{\"module\": \"contract\", \"reason\": \"Review the supplied Bondi Roasters supply agreement for compliance risks relevant to Harbour Bean Café's hospitality operations and the owner's request to check the b…",
+        "{\"module\": \"cyber\", \"reason\": \"Scan the authorised harbourbean website for TLS, consent, and privacy-notice issues because the café holds personal data for loyalty, online orders, and marketing and th…",
+        "{\"module\": \"policy\", \"reason\": \"Monitor regulatory changes relevant to a small NSW café with casual employees and personal-data handling to address the owner's broad compliance-risk request.\", \"target…"
+      ],
+      "risk_status": "Completed",
+      "outcomes": [
+        {
+          "module": "policy",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "AFFECTED",
+            "NO_POLICY"
+          ],
+          "mock_codes": null,
+          "missing_vs_mock": null,
+          "extra_vs_mock": null,
+          "findings": [
+            {
+              "code": "AFFECTED",
+              "title": "Payday Super: new rules starting 1 July 2026 (affected)",
+              "confidence": 0.98,
+              "quote": "[\"source='Fair Work Ombudsman - news' quote='From 1 July 2026, employers need to pay superannuation contributions at the same time they pay their employees’ wag…"
+            },
+            {
+              "code": "AFFECTED",
+              "title": "Gift cards must be redeemable for at least 3 years (affected)",
+              "confidence": 0.98,
+              "quote": "[\"source='ACCC - guidance for business' quote='Gift cards purchased on or after 1 November 2019 must be redeemable for at least 3 years … after the day they wer…"
+            },
+            {
+              "code": "AFFECTED",
+              "title": "Right to disconnect for small business employees (affected)",
+              "confidence": 0.92,
+              "quote": "[\"source='Fair Work Ombudsman - news' quote='The right to disconnect will apply to employees of small business employers from 26 August 2025.' reference='genera…"
+            },
+            {
+              "code": "NO_POLICY",
+              "title": "Unfair contract terms in standard form contracts are banned (no policy)",
+              "confidence": 1.0,
+              "quote": "[\"source='ACCC - guidance for business' quote='Changes to the law on unfair contract terms came into effect on 9 November 2023.' reference='general' url='https:…"
+            },
+            {
+              "code": "AFFECTED",
+              "title": "Display total price as a single figure (affected)",
+              "confidence": 0.85,
+              "quote": "[\"source='ACCC - guidance for business' quote='Businesses must display the total price of a product or service as a single figure.' reference='general' url='htt…"
+            },
+            {
+              "code": "AFFECTED",
+              "title": "APP 1: privacy policies must explain automated decisions that use personal information (affected)",
+              "confidence": 0.9,
+              "quote": "[\"source='OAIC - Australian Privacy Principles guidelines' quote='From 10 December 2026, APP 1.7 requires APP entities to include the information outlined in AP…"
+            }
+          ]
+        },
+        {
+          "module": "contract",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "C01",
+            "C02",
+            "C03",
+            "F3"
+          ],
+          "mock_codes": [
+            "C01",
+            "C02",
+            "C03",
+            "F3"
+          ],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": [
+            {
+              "code": "C01",
+              "title": "Missing: termination, term",
+              "confidence": 0.95,
+              "quote": ""
+            },
+            {
+              "code": "C02",
+              "title": "Ambiguous: obligations",
+              "confidence": 0.9,
+              "quote": "[\"source='bondi_roasters_supply_agreement.txt' quote='The Supplier will deliver roasted coffee beans every Monday. The Supplier must respond promptly to any qua…"
+            },
+            {
+              "code": "C03",
+              "title": "Inconsistent: payment",
+              "confidence": 0.95,
+              "quote": "[\"source='bondi_roasters_supply_agreement.txt' quote='The Customer must pay each invoice within 30 days of the invoice date.' reference='3. PAYMENT; 6. INVOICIN…"
+            },
+            {
+              "code": "F3",
+              "title": "Possible unfair contract term: payment",
+              "confidence": 0.58,
+              "quote": "[\"source='bondi_roasters_supply_agreement.txt' quote='The Supplier may change the price of the coffee beans at any time by giving notice to the Customer.' refer…"
+            }
+          ]
+        },
+        {
+          "module": "cyber",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "W01",
+            "W02",
+            "W03"
+          ],
+          "mock_codes": [
+            "W01",
+            "W02",
+            "W03"
+          ],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": [
+            {
+              "code": "W01",
+              "title": "Missing HTTPS security headers",
+              "confidence": 0.9,
+              "quote": "[\"source='demo://harbourbean' quote='Headers seen: strict-transport-security' reference=None url=None\"]"
+            },
+            {
+              "code": "W02",
+              "title": "Tracking runs without a consent banner",
+              "confidence": 0.8,
+              "quote": "[\"source='demo://harbourbean' quote='Trackers detected: Google Analytics, Meta Pixel' reference=None url=None\"]"
+            },
+            {
+              "code": "W03",
+              "title": "Privacy notice omits declared data purposes",
+              "confidence": 0.95,
+              "quote": "[\"source='demo://harbourbean' quote='We use this information to give you loyalty rewards and to deliver your orders.' reference=None url=None\"]"
+            },
+            {
+              "code": "W03",
+              "title": "Privacy notice has no matching contact details",
+              "confidence": 0.95,
+              "quote": "[\"source='demo://harbourbean' quote='Contact: hello@harbourbean.com.au' reference=None url=None\"]"
+            }
+          ]
+        }
+      ],
+      "llm_calls": {
+        "manager.plan": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 4462
+        },
+        "contract.extract": {
+          "calls": 3,
+          "errors": [],
+          "avg_ms": 26875
+        },
+        "cyber.privacy_compare": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 9092
+        },
+        "contract.check": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 20075
+        },
+        "contract.policy_compare": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 26341
+        },
+        "risk.score": {
+          "calls": 4,
+          "errors": [],
+          "avg_ms": 12287
+        },
+        "risk.actions": {
+          "calls": 4,
+          "errors": [],
+          "avg_ms": 14079
+        },
+        "manager.briefing": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 12062
+        }
+      },
+      "failed_calls_detail": [],
+      "seconds": 142.5
+    },
+    {
+      "scenario": "cafe_clean_contract",
+      "status": "Released",
+      "review_reasons": [],
+      "missing_information": [],
+      "plan": [
+        "{\"module\": \"contract\", \"reason\": \"Review the supplied Sparkle cleaning agreement for compliance risks relevant to Harbour Bean Café's supplier obligations.\", \"target\": \"sparkle_cleaning_agreement.txt\"…"
+      ],
+      "risk_status": "Completed",
+      "outcomes": [
+        {
+          "module": "contract",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [],
+          "mock_codes": [],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": []
+        }
+      ],
+      "llm_calls": {
+        "manager.plan": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 10922
+        },
+        "contract.extract": {
+          "calls": 3,
+          "errors": [],
+          "avg_ms": 7542
+        },
+        "contract.policy_compare": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 3070
+        },
+        "contract.check": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 3662
+        }
+      },
+      "failed_calls_detail": [],
+      "seconds": 28.3
+    },
+    {
+      "scenario": "shop_missing_information",
+      "status": "PendingHumanReview",
+      "review_reasons": [
+        "Urgent finding.",
+        "High-impact risk."
+      ],
+      "missing_information": [],
+      "plan": [
+        "{\"module\": \"cyber\", \"reason\": \"Koala Threads is an online clothing retailer that holds personal data and supplied the website demo://koalathreads, so cyber should scan it for TLS, consent, and privacy…",
+        "{\"module\": \"policy\", \"reason\": \"Because policy_monitoring is enabled and the owner asked for a broad compliance-risk check for a VIC online retailer holding personal data, policy should review regulat…"
+      ],
+      "risk_status": "Completed",
+      "outcomes": [
+        {
+          "module": "policy",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "NO_POLICY"
+          ],
+          "mock_codes": null,
+          "missing_vs_mock": null,
+          "extra_vs_mock": null,
+          "findings": [
+            {
+              "code": "NO_POLICY",
+              "title": "Right to disconnect for small business employees (no policy)",
+              "confidence": 0.95,
+              "quote": "[\"source='Fair Work Ombudsman - news' quote='The right to disconnect will apply to employees of small business employers from 26 August 2025.' reference='genera…"
+            },
+            {
+              "code": "NO_POLICY",
+              "title": "Payday Super: new rules starting 1 July 2026 (no policy)",
+              "confidence": 0.95,
+              "quote": "[\"source='Fair Work Ombudsman - news' quote='From 1 July 2026, employers need to pay superannuation contributions at the same time they pay their employees’ wag…"
+            },
+            {
+              "code": "NO_POLICY",
+              "title": "Display total price as a single figure (no policy)",
+              "confidence": 0.9,
+              "quote": "[\"source='ACCC - guidance for business' quote='Businesses must display the total price of a product or service as a single figure.' reference='general' url='htt…"
+            },
+            {
+              "code": "NO_POLICY",
+              "title": "Gift cards must be redeemable for at least 3 years (no policy)",
+              "confidence": 0.95,
+              "quote": "[\"source='ACCC - guidance for business' quote='Gift cards purchased on or after 1 November 2019 must be redeemable for at least 3 years … after the day they wer…"
+            },
+            {
+              "code": "NO_POLICY",
+              "title": "APP 1: privacy policies must explain automated decisions that use personal information (no policy)",
+              "confidence": 0.95,
+              "quote": "[\"source='OAIC - Australian Privacy Principles guidelines' quote='From 10 December 2026, APP 1.7 requires APP entities to include the information outlined in AP…"
+            },
+            {
+              "code": "NO_POLICY",
+              "title": "Unfair contract terms in standard form contracts are banned (no policy)",
+              "confidence": 1.0,
+              "quote": "[\"source='ACCC - guidance for business' quote='Changes to the law on unfair contract terms came into effect on 9 November 2023.' reference='general' url='https:…"
+            }
+          ]
+        },
+        {
+          "module": "cyber",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "W01"
+          ],
+          "mock_codes": [
+            "W01"
+          ],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": [
+            {
+              "code": "W01",
+              "title": "HTTPS certificate is invalid",
+              "confidence": 0.95,
+              "quote": "[\"source='demo://koalathreads' quote='host_match=False, valid_until=2026-09-30' reference=None url=None\"]"
+            },
+            {
+              "code": "W01",
+              "title": "Missing HTTPS security headers",
+              "confidence": 0.9,
+              "quote": "[\"source='demo://koalathreads' quote='Headers seen: none of HSTS/CSP' reference=None url=None\"]"
+            }
+          ]
+        }
+      ],
+      "llm_calls": {
+        "manager.plan": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 4556
+        },
+        "cyber.privacy_compare": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 3796
+        },
+        "policy.impact": {
+          "calls": 6,
+          "errors": [],
+          "avg_ms": 6510
+        },
+        "policy.suggest": {
+          "calls": 6,
+          "errors": [],
+          "avg_ms": 4994
+        },
+        "risk.score": {
+          "calls": 2,
+          "errors": [],
+          "avg_ms": 9146
+        },
+        "risk.actions": {
+          "calls": 2,
+          "errors": [],
+          "avg_ms": 11315
+        },
+        "manager.briefing": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 8245
+        }
+      },
+      "failed_calls_detail": [],
+      "seconds": 50.2
+    }
+  ],
+  "seconds": 311.5
+}

@@ -1,35 +1,77 @@
 {
-  "fwc": [
-    {"id": "fwc-2026-117", "published": "2026-09-12T09:00:00", "url": "https://www.fwc.gov.au/awards-and-agreements/awards/award-variations",
-     "title": "Hospitality Award: casual Sunday loading",
-     "text": "The Fair Work Commission has varied the Hospitality Industry (General) Award 2020 for the hospitality industry. Under clause 29.2, casual employees working on a Sunday must be paid 175% of the minimum hourly rate, effective 1 October 2026. Employers should update rosters and payroll before that date."},
-    {"id": "fwc-2026-121", "published": "2026-09-20T09:00:00", "url": "https://www.fwc.gov.au/awards-and-agreements/awards/award-variations",
-     "title": "Mining Award: underground allowance",
-     "text": "The Mining Industry Award 2020 has been varied. Under clause 15.3, employees in the mining industry in WA must be paid an underground allowance of $25.40 per shift, effective 1 November 2026."}
+  "_about": "Real regulator publications. Each 'text' holds verbatim excerpts from the page at 'url' (captured 28 Oct 2026); … marks omitted text and [square brackets] mark context added by the team. Set REGULATORY_RSS to poll live feeds instead.",
+  "fwo": [
+    {
+      "id": "fwo-2025-08-13-right-to-disconnect",
+      "published": "2025-08-13T09:00:00",
+      "url": "https://www.fairwork.gov.au/newsroom/news/right-to-disconnect-for-small-business-employees-starts-26-august",
+      "title": "Right to disconnect for small business employees starts 26 August",
+      "text": "[The right to disconnect] gives employees the right to refuse to monitor, read or reply to contact … outside their working hours, unless doing so is unreasonable. The right to disconnect will apply to employees of small business employers from 26 August 2025.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    },
+    {
+      "id": "fwo-2025-12-10-payday-super",
+      "published": "2025-12-10T09:00:00",
+      "url": "https://www.fairwork.gov.au/newsroom/news/payday-super-new-rules-starting-1-july-2026",
+      "title": "Payday Super: new rules starting 1 July 2026",
+      "text": "From 1 July 2026, employers need to pay superannuation contributions at the same time they pay their employees’ wages. … so that the contributions reach the employees’ nominated account within 7 business days.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    }
   ],
   "oaic": [
-    {"id": "oaic-2026-08", "published": "2026-09-30T10:00:00", "url": "https://www.oaic.gov.au/privacy",
-     "title": "Privacy Act: narrowed small business exemption",
-     "text": "Parliament has amended the Privacy Act 1988. Under section 6D, businesses with 2 or more employees that hold personal information must publish a privacy notice that lists every purpose for collecting personal information, effective 1 December 2026."}
+    {
+      "id": "oaic-app1-automated-decisions",
+      "published": "2026-09-30T09:00:00",
+      "url": "https://www.oaic.gov.au/privacy/australian-privacy-principles-guidelines/chapter-1-app-1-open-and-transparent-management-of-personal-information/",
+      "title": "APP 1: privacy policies must explain automated decisions that use personal information",
+      "text": "An APP entity must include additional information in its APP Privacy Policy … [where a computer program uses personal information to make, or substantially help make, decisions that could significantly affect individuals]. From 10 December 2026, APP 1.7 requires APP entities to include the information outlined in APP 1.8 …",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    }
   ],
-  "asbfeo": [
-    {"id": "asbfeo-2026-03", "published": "2026-10-02T08:00:00", "url": "https://www.asbfeo.gov.au/",
-     "title": "Payment Times: small business supplier terms",
-     "text": "New payment times rules have been registered. Under section 14A, a business must pay small business suppliers within 30 calendar days of receiving a correct invoice, effective 1 January 2027."}
+  "accc": [
+    {
+      "id": "accc-gift-cards",
+      "published": "2026-06-28T09:00:00",
+      "url": "https://www.accc.gov.au/consumers/advertising-and-promotions/gift-cards-and-discount-vouchers",
+      "title": "Gift cards: at least 3 years before expiry",
+      "text": "Gift cards purchased on or after 1 November 2019 must be redeemable for at least 3 years … after the day they were supplied or purchased. The expiry date must be prominently displayed.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    },
+    {
+      "id": "accc-price-displays",
+      "published": "2026-10-02T09:00:00",
+      "url": "https://www.accc.gov.au/business/pricing/price-displays",
+      "title": "Price displays: show one total price including unavoidable fees",
+      "text": "Businesses must display the total price of a product or service as a single figure. Businesses must display a total price that includes taxes, duties and all unavoidable or pre-selected extra fees. The total price does not need to include optional charges that have not been pre-selected.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    },
+    {
+      "id": "accc-unfair-contract-terms",
+      "published": "2026-07-21T09:00:00",
+      "url": "https://www.accc.gov.au/business/selling-products-and-services/contracts",
+      "title": "Unfair contract terms in standard form contracts are banned",
+      "text": "Changes to the law on unfair contract terms came into effect on 9 November 2023. … proposing, using or relying on unfair contract terms in standard form contracts will be banned … penalties for breaches of the law will apply. [Examples of unfair terms include terms that] allow one party (but not the other) to change the terms of the contract.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    }
   ],
-  "safework": [
-    {"id": "swa-2026-11", "published": "2026-10-05T08:00:00", "url": "https://www.safeworkaustralia.gov.au/",
-     "title": "WHS: health and safety representatives",
-     "text": "The model WHS regulations have been updated. Under clause 7.1, businesses with 20 or more employees must appoint a trained health and safety representative, effective 1 March 2027."}
+  "asic": [
+    {
+      "id": "asic-scams-prevention-framework",
+      "published": "2026-08-21T09:00:00",
+      "url": "https://www.asic.gov.au/regulatory-resources/scams/scams-prevention-framework",
+      "title": "Scams Prevention Framework for banks, telcos and digital platforms",
+      "text": "The SPF requires banks, telecommunications providers and digital platforms providing regulated services … to take action to prevent, detect, disrupt, report, and respond to scams.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    }
   ],
-  "nsw_ft": [
-    {"id": "nswft-2026-14", "published": "2026-10-08T08:00:00", "url": "https://www.fairtrading.nsw.gov.au/",
-     "title": "Gift card minimum expiry",
-     "text": "The Fair Trading Regulation has been amended. Under section 58, gift cards sold in NSW must have a minimum expiry period of 3 years, effective 1 November 2026."}
-  ],
-  "vic_cav": [
-    {"id": "cav-2026-06", "published": "2026-10-10T08:00:00", "url": "https://www.consumer.vic.gov.au/",
-     "title": "Online pricing: delivery fees in total price",
-     "text": "Consumer Affairs Victoria has issued new rules. Under section 32, online retailers in VIC must display total prices including delivery fees, effective 1 December 2026."}
+  "wgea": [
+    {
+      "id": "wgea-annual-reporting",
+      "published": "2026-10-28T09:00:00",
+      "url": "https://www.wgea.gov.au/reporting",
+      "title": "Gender equality reporting for employers with 100 or more employees",
+      "text": "[Private sector and Commonwealth public sector employers with 100 or more employees] must lodge gender equality data each year.",
+      "note": "Excerpt captured on 28 Oct 2026 from the linked official page. … marks omitted text; [square brackets] mark context added by the team."
+    }
   ]
 }

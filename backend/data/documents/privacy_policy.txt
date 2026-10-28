@@ -8,3 +8,6 @@ We use your personal information to run the loyalty program and deliver online o
 
 3. CONTACT
 Questions can be sent to hello@harbourbean.com.au.
+
+4. LOYALTY OFFERS
+Our loyalty software uses your personal information to automatically decide which discount offers you receive.

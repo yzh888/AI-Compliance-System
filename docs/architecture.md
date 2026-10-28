@@ -6,11 +6,11 @@
 Browser (React) ──REST──▶ FastAPI (main.py) ──▶ ComplianceManagerAgent
        ▲                                         │  ports (Figure G1a)
        └──── Server-Sent Events (AgentEvent) ────┤
-                                                 ├─▶ PolicyAgent ──▶ RegulatoryFeed (Government Regulatory API)
+                                                 ├─▶ PolicyAgent ──▶ RegulatoryFeed (captured regulator pages | live RSS/Atom)
                                                  ├─▶ ContractAgent ─▶ DocumentStore, PolicyMonitorPort (F3)
                                                  ├─▶ CybersecurityAgent ─▶ WebObserver (TLS + HTTP, non-intrusive)
                                                  └─▶ RiskAnalysisAgent
-                     every agent ──▶ LLMClient (mock | OpenAI-compatible | Ollama), traced per case
+                     every agent ──▶ LLMClient (course model campus-qwen | any OpenAI-compatible | mock for tests), traced per case
 Scheduler (asyncio task) ──runCycle()──▶ PolicyAgent  (daily, UC P01 trigger)
 ```
 
@@ -29,7 +29,7 @@ Policy outcomes are collected first because the Contract Agent's optional F3 rea
 | NFR M02 transparency | `checked_scope`, `limitations` on every outcome; report footer |
 | UC T01 / F1, statuses PRESENT/NOT_FOUND/UNCERTAIN | `ContractAgent.extract` |
 | UC T02 / F2, rules C01–C03 | `ContractAgent._check`, `CHECKLIST` |
-| F3 policy comparison (optional) | `ContractAgent._compare_with_policy` |
+| F3 policy comparison (optional) | `ContractAgent._compare_with_policy` against the unfair contract terms rule |
 | Figure T3 task states | `TaskStatus` in `models/contract.py` |
 | NFR T01 traceability | `evidence.quote_in_source` rejects unsupported quotations |
 | UC-03, S1–S2, checks W01–W03 | `CybersecurityAgent.scan`, `services/web_observer.py` |
@@ -41,7 +41,7 @@ Policy outcomes are collected first because the Contract Agent's optional F3 rea
 | P4 suggestion when confidence ≥ t | `policy_suggestion_threshold`, `review_recommended` |
 | Figure P3 change states | `ChangeStatus` in `models/policy.py` |
 | UC-05 / R1–R2 scoring, ranking, equal priority | `RiskAnalysisAgent.assess` |
-| R3 export (optional) | `GET /api/cases/{id}/report` (released cases only) |
+| R3 export (optional) | `GET /api/cases/{id}/report.pdf` (ReportLab) and the print view `/report`, released cases only |
 | NFR R01 explainable ranking | `rationale`, `equal_priority_with` on `RankedRisk` |
 
 ## How the LLM is used (marking criterion 2)
@@ -52,10 +52,11 @@ Policy outcomes are collected first because the Contract Agent's optional F3 rea
 | Decision-making | Manager plan (which agents and why), impact classification, severity/ease scoring |
 | Interaction | Briefing for the human reviewer, plain-language suggestions and remediation actions |
 
-Each call is recorded (`LLMCall`) and shown in the case's **LLM trace** tab.
+Each call is recorded (`LLMCall`) and shown in the case's **LLM trace** tab. Measured runs on the course
+model and the changes they led to are in [evaluation.md](evaluation.md).
 
 ## Extending
 
 - Swap the in-memory `Store` for SQLite/PostgreSQL by changing `services/store.py` only.
-- Replace `FileRegulatoryFeed` with a real HTTP feed by implementing `RegulatoryFeed.fetch_updates`.
+- `HttpRegulatoryFeed` already polls real RSS/Atom feeds for the sources listed in `REGULATORY_RSS`.
 - Add a new specialist: subclass `AIWorker`, realise a port in `agents/base.py`, wire it in `agents/__init__.py`.

@@ -127,16 +127,20 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
         for step in case.plan:
             self.emit(cid, "Planned", f"{step.module.value}: {step.reason}")
 
-        # Step 4: Policy outcomes first (they are context for the Contract Agent's F3),
-        # then the other selected specialists in parallel
+        # Step 4: the website scan does not depend on anything, so it starts at once; the
+        # Contract Agent waits for the Policy outcome because its F3 check uses the policy rules.
         modules = {s.module for s in case.plan}
-        outcomes = [await self._policy_outcome(profile, cid)] if Module.POLICY in modules else []
-        jobs = []
-        if Module.CONTRACT in modules:
-            jobs += [self._contract_outcome(d, cid) for d in req.document_ids]
-        if Module.CYBER in modules:
-            jobs.append(self._cyber_outcome(req.website, profile, cid))
-        case.outcomes = outcomes + list(await asyncio.gather(*jobs))
+
+        async def policy_then_contracts() -> list[SourceOutcome]:
+            first = [await self._policy_outcome(profile, cid)] if Module.POLICY in modules else []
+            docs = req.document_ids if Module.CONTRACT in modules else []
+            return first + list(await asyncio.gather(*[self._contract_outcome(d, cid) for d in docs]))
+
+        async def cyber() -> list[SourceOutcome]:
+            return [await self._cyber_outcome(req.website, profile, cid)] if Module.CYBER in modules else []
+
+        left, right = await asyncio.gather(policy_then_contracts(), cyber())
+        case.outcomes = left + right
 
         # Step 5-6: consolidate into a FindingBatch and ask for a risk assessment
         batch = FindingBatch(case_id=cid, selected_modules=[s.module for s in case.plan], outcomes=case.outcomes)
@@ -206,8 +210,10 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
             quotes = [q for q in [i.quote, *i.extra_quotes] if q]
             findings.append(Finding(
                 module=Module.CONTRACT, code=i.rule, confidence=i.confidence,
-                category="payment terms" if i.issue_type == IssueType.POLICY_MISMATCH else "contract",
-                title=f"{i.issue_type.value.replace('_', ' ').title()}: {', '.join(c.value for c in i.related_clauses) or 'clause'}",
+                category="unfair contract terms" if i.issue_type == IssueType.POLICY_MISMATCH else "contract",
+                title=(f"Possible unfair contract term: {', '.join(c.value for c in i.related_clauses) or 'clause'}"
+                       if i.issue_type == IssueType.POLICY_MISMATCH else
+                       f"{i.issue_type.value.replace('_', ' ').title()}: {', '.join(c.value for c in i.related_clauses) or 'clause'}"),
                 description=i.explanation,
                 evidence=[Evidence(source=name, quote=q, reference=i.section) for q in quotes],
                 checked_scope=f"Whole text of {name}" if i.issue_type == IssueType.MISSING else None))
@@ -235,11 +241,13 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
             change = store.changes[w.change_id]
             findings.append(Finding(
                 module=Module.POLICY, code=w.impact.value, category=change.topic, confidence=w.confidence,
-                legally_sensitive=change.topic in ("casual pay", "privacy") and w.impact == Impact.AFFECTED,
+                legally_sensitive=change.topic in ("casual pay", "superannuation", "contact outside hours", "privacy")
+                and w.impact == Impact.AFFECTED,
                 title=f"{change.title} ({w.impact.value.replace('_', ' ').lower()})",
                 description=w.action + (f" Deadline: {w.deadline}." if w.deadline else ""),
                 suggestion=w.suggestion,
-                evidence=[Evidence(source=c.source, quote=c.quote, reference=c.reference) for c in w.citations],
+                evidence=[Evidence(source=c.source, quote=c.quote, reference=c.reference, url=c.url)
+                          for c in w.citations],
                 checked_scope="; ".join(w.limitations) or None))
         status = SourceStatus.PARTIAL if cycle.unreachable_sources else SourceStatus.COMPLETED
         if not cycle.sources_checked:

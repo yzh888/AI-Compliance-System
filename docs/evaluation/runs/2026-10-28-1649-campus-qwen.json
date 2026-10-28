@@ -1,0 +1,349 @@
+{
+  "provider": "openai",
+  "model": "campus-qwen",
+  "base_url": "http://10.167.60.148:8000/v1",
+  "results": [
+    {
+      "scenario": "policy_cycle_cafe",
+      "cycle": "{\"cycle_id\": \"cycle_4804c09f\", \"business_id\": \"biz_cafe\", \"started_at\": \"2026-10-28T05:41:13.346438Z\", \"finished_at\": \"2026-10-28T05:43:33.278217Z\", \"sources_checked\": [\"fwo\", \"oaic\", \"accc\", \"asic\", \"wgea\"], \"unreachable_sources\": [], \"new_changes\": [\"chg_c2032b91\"], \"warnings\": [\"w_6665b9c7\"], \"limitations\": [\"fwo-2025-08-13-right-to-disconnect: invalid change fields (1 validation error for RegulatoryChange\\nclause\\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type).\", \"…",
+      "change_status": {
+        "WarningIssued": 1
+      },
+      "changes": [
+        {
+          "title": "APP 1: privacy policies must explain automated decisions that use personal information",
+          "status": "WarningIssued"
+        }
+      ],
+      "warnings": [
+        {
+          "impact": "AFFECTED",
+          "confidence": 0.9,
+          "review_recommended": false,
+          "suggestion": "Add a short section to your privacy policy explaining that, from 10 December 2026, your loyalty software may automatically decide which discount offers you receive. Say what personal information is us…"
+        }
+      ],
+      "mock_reference": "Mining Award + WHS representatives Discarded; Hospitality Sunday loading -> AFFECTED with suggestion; NO_POLICY warnings review_recommended",
+      "llm_calls": {
+        "policy.extract_changes": {
+          "calls": 8,
+          "errors": [],
+          "avg_ms": 16354
+        },
+        "policy.impact": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 5704
+        },
+        "policy.suggest": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 3379
+        }
+      },
+      "failed_calls_detail": []
+    },
+    {
+      "scenario": "cafe_full_assessment",
+      "status": "PendingHumanReview",
+      "review_reasons": [
+        "Legally sensitive finding."
+      ],
+      "missing_information": [],
+      "plan": [
+        "{\"module\": \"contract\", \"reason\": \"Review the supplied Bondi Roasters supply agreement for compliance risks relevant to Harbour Bean Café's hospitality operations and the owner's request to check the b…",
+        "{\"module\": \"cyber\", \"reason\": \"Scan the authorised harbourbean website for TLS, consent, and privacy-notice issues because the café holds personal data for loyalty, online orders, and marketing and th…",
+        "{\"module\": \"policy\", \"reason\": \"Monitor regulatory changes relevant to a small NSW café with casual employees and personal-data handling to address the owner's broad compliance-risk request.\", \"target…"
+      ],
+      "risk_status": "Completed",
+      "outcomes": [
+        {
+          "module": "policy",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "AFFECTED"
+          ],
+          "mock_codes": null,
+          "missing_vs_mock": null,
+          "extra_vs_mock": null,
+          "findings": [
+            {
+              "code": "AFFECTED",
+              "title": "APP 1: privacy policies must explain automated decisions that use personal information (affected)",
+              "confidence": 0.9,
+              "quote": "[\"source='OAIC - Australian Privacy Principles guidelines' quote='From 10 December 2026, APP 1.7 requires APP entities to include the information outlined in AP…"
+            }
+          ]
+        },
+        {
+          "module": "contract",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "C01",
+            "C02",
+            "C03"
+          ],
+          "mock_codes": [
+            "C01",
+            "C02",
+            "C03",
+            "F3"
+          ],
+          "missing_vs_mock": [
+            "F3"
+          ],
+          "extra_vs_mock": [],
+          "findings": [
+            {
+              "code": "C01",
+              "title": "Missing: termination, term",
+              "confidence": 0.95,
+              "quote": ""
+            },
+            {
+              "code": "C02",
+              "title": "Ambiguous: clause",
+              "confidence": 0.95,
+              "quote": "[\"source='bondi_roasters_supply_agreement.txt' quote='The Supplier must respond promptly to any quality complaint raised by the Customer.' reference='4. DELIVER…"
+            },
+            {
+              "code": "C03",
+              "title": "Inconsistent: payment",
+              "confidence": 0.95,
+              "quote": "[\"source='bondi_roasters_supply_agreement.txt' quote='The Customer must pay each invoice within 30 days of the invoice date.' reference='3. PAYMENT; 6. INVOICIN…"
+            }
+          ]
+        },
+        {
+          "module": "cyber",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "W01",
+            "W02",
+            "W03"
+          ],
+          "mock_codes": [
+            "W01",
+            "W02",
+            "W03"
+          ],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": [
+            {
+              "code": "W01",
+              "title": "Missing HTTPS security headers",
+              "confidence": 0.9,
+              "quote": "[\"source='demo://harbourbean' quote='Headers seen: strict-transport-security' reference=None url=None\"]"
+            },
+            {
+              "code": "W02",
+              "title": "Tracking runs without a consent banner",
+              "confidence": 0.8,
+              "quote": "[\"source='demo://harbourbean' quote='Trackers detected: Google Analytics, Meta Pixel' reference=None url=None\"]"
+            },
+            {
+              "code": "W03",
+              "title": "Privacy notice omits declared data purposes",
+              "confidence": 0.95,
+              "quote": "[\"source='demo://harbourbean' quote='We use this information to give you loyalty rewards and to deliver your orders.' reference=None url=None\"]"
+            },
+            {
+              "code": "W03",
+              "title": "Privacy notice has no matching contact details",
+              "confidence": 0.95,
+              "quote": "[\"source='demo://harbourbean' quote='Contact: hello@harbourbean.com.au' reference=None url=None\"]"
+            }
+          ]
+        }
+      ],
+      "llm_calls": {
+        "manager.plan": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 4617
+        },
+        "cyber.privacy_compare": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 8490
+        },
+        "contract.extract": {
+          "calls": 3,
+          "errors": [],
+          "avg_ms": 23339
+        },
+        "contract.check": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 24498
+        },
+        "risk.score": {
+          "calls": 2,
+          "errors": [],
+          "avg_ms": 11111
+        },
+        "risk.actions": {
+          "calls": 2,
+          "errors": [],
+          "avg_ms": 7935
+        },
+        "manager.briefing": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 10181
+        }
+      },
+      "failed_calls_detail": []
+    },
+    {
+      "scenario": "cafe_clean_contract",
+      "status": "Released",
+      "review_reasons": [],
+      "missing_information": [],
+      "plan": [
+        "{\"module\": \"contract\", \"reason\": \"Because the owner asked for a compliance-risk check and supplied a supplier cleaning agreement for the NSW café, the contract specialist should review that document.\"…"
+      ],
+      "risk_status": "Completed",
+      "outcomes": [
+        {
+          "module": "contract",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [],
+          "mock_codes": [],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": []
+        }
+      ],
+      "llm_calls": {
+        "manager.plan": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 9147
+        },
+        "contract.extract": {
+          "calls": 3,
+          "errors": [],
+          "avg_ms": 10714
+        },
+        "contract.check": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 3154
+        }
+      },
+      "failed_calls_detail": []
+    },
+    {
+      "scenario": "shop_missing_information",
+      "status": "PendingHumanReview",
+      "review_reasons": [
+        "Urgent finding.",
+        "High-impact risk."
+      ],
+      "missing_information": [],
+      "plan": [
+        "{\"module\": \"cyber\", \"reason\": \"Koala Threads is an online clothing retailer holding personal data and supplied the authorised website, so cyber should scan it for TLS, consent, and privacy-notice issu…",
+        "{\"module\": \"policy\", \"reason\": \"Koala Threads is a small VIC online retailer holding personal data for order fulfilment and payment processing, and policy monitoring is enabled, so policy should revie…"
+      ],
+      "risk_status": "Completed",
+      "outcomes": [
+        {
+          "module": "policy",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "NO_POLICY"
+          ],
+          "mock_codes": null,
+          "missing_vs_mock": null,
+          "extra_vs_mock": null,
+          "findings": [
+            {
+              "code": "NO_POLICY",
+              "title": "APP 1: privacy policies must explain automated decisions that use personal information (no policy)",
+              "confidence": 1.0,
+              "quote": "[\"source='OAIC - Australian Privacy Principles guidelines' quote='An APP entity must include additional information in its APP Privacy Policy … [where a compute…"
+            }
+          ]
+        },
+        {
+          "module": "cyber",
+          "status": "completed",
+          "failure_reason": null,
+          "finding_codes": [
+            "W01"
+          ],
+          "mock_codes": [
+            "W01"
+          ],
+          "missing_vs_mock": [],
+          "extra_vs_mock": [],
+          "findings": [
+            {
+              "code": "W01",
+              "title": "HTTPS certificate is invalid",
+              "confidence": 0.95,
+              "quote": "[\"source='demo://koalathreads' quote='host_match=False, valid_until=2026-09-30' reference=None url=None\"]"
+            },
+            {
+              "code": "W01",
+              "title": "Missing HTTPS security headers",
+              "confidence": 0.9,
+              "quote": "[\"source='demo://koalathreads' quote='Headers seen: none of HSTS/CSP' reference=None url=None\"]"
+            }
+          ]
+        }
+      ],
+      "llm_calls": {
+        "manager.plan": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 2936
+        },
+        "policy.extract_changes": {
+          "calls": 8,
+          "errors": [],
+          "avg_ms": 16932
+        },
+        "policy.impact": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 7293
+        },
+        "policy.suggest": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 4569
+        },
+        "cyber.privacy_compare": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 2703
+        },
+        "risk.score": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 7101
+        },
+        "risk.actions": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 5987
+        },
+        "manager.briefing": {
+          "calls": 1,
+          "errors": [],
+          "avg_ms": 9188
+        }
+      },
+      "failed_calls_detail": []
+    }
+  ],
+  "seconds": 508.2
+}

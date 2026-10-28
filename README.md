@@ -5,9 +5,10 @@
 > CI runs on a github.com mirror because GitHub Actions is not available on github.sydney.edu.au.
 > The university repo stays the group's main repo; push to both with `git push origin main && git push github main`.
 
-Stage 2 prototype of the multi-agent system designed in Stage 1. Five LLM agents work as a
-small compliance team for a business owner, and a human compliance professional approves
-escalated cases before results are released.
+Stage 2 prototype of the multi-agent system designed in Stage 1. Five LLM agents work as a small
+compliance team for a business owner. They read the owner's contracts and website, watch real
+regulator publications, rank what to fix first, and a human compliance professional approves
+escalated cases before anything is released.
 
 | Agent | Owner | Stage 1 scope | Code |
 |---|---|---|---|
@@ -17,69 +18,102 @@ escalated cases before results are released.
 | Policy Agent | ZIHAO YAN | AR P01–P02, P1–P4, UC P01–P02, P1–P5 | [policy.py](backend/app/agents/policy.py) |
 | Risk Analysis Agent | Sharon | AR R01, R1–R3, UC-05, R1–R3 | [risk.py](backend/app/agents/risk.py) |
 
-## Run it
+The agents run on the **course's in-house model** (`campus-qwen`, Qwen3.8-27B served by vLLM behind
+the ELEC5620 OpenAI-compatible proxy). [docs/evaluation.md](docs/evaluation.md) shows the measured
+real-model runs and the changes they led to; [docs/technologies.md](docs/technologies.md) lists the
+technologies used and the data behind each.
 
-### Option A — Docker (recommended for the Week 13 demo)
+## Run it for the demo (course model)
+
+You need: the university network or the university VPN (the course model is on an internal
+address), and a course API key (each student receives one by email after filling in the form on Ed).
+
+**1. Configure the model** — copy the example settings and add your key:
+
+```bash
+cp .env.example .env              # Docker reads .env in the project root
+# open .env and set LLM_API_KEY=<your course key>; leave the other LLM_ lines as they are
+```
+
+Never commit `.env` (it is in `.gitignore`), and never put a key in the Canvas upload.
+
+**2a. Start with Docker (recommended)**
 
 ```bash
 docker compose up --build
 ```
 
-Open http://localhost:8000. No API key and no internet needed (offline mock LLM).
-
-### Option B — without Docker
-
-Needs Python 3.11+ and Node 20+.
+**2b. Or start without Docker** (Python 3.11+ and Node 20+)
 
 ```bash
+cp .env backend/.env              # the local run reads backend/.env
 cd frontend && npm install && npm run build && cd ..
 python -m venv .venv
-.venv/Scripts/pip install -r backend/requirements.txt   # macOS/Linux: .venv/bin/pip
+.venv/Scripts/pip install -r backend/requirements.txt      # macOS/Linux: .venv/bin/pip
 cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
-Open http://localhost:8000. For frontend hot reload, also run `npm run dev` in `frontend/`
-and use http://localhost:5173 (it proxies `/api` to port 8000).
+**3. Check** — open http://localhost:8000. The header shows `openai · campus-qwen`; the same is
+returned by http://localhost:8000/api/health. On start-up the Policy Agent reads the regulator
+publications in the background (about 1.5 minutes on the course model); the app can be used
+meanwhile. A full café assessment then takes about 2.5 minutes (evaluation.md, run 12).
 
-### Using a real LLM
+**If the course model is unreachable on the day**, any OpenAI-compatible model works by changing
+three lines in `.env` (examples in `.env.example`, e.g. Gemini). Nothing else changes.
 
-Copy `.env.example` to `.env` (Docker) or `backend/.env` (local) and set `LLM_PROVIDER=openai`.
-Any OpenAI-compatible endpoint works:
+### Offline mock (tests and CI only)
 
-- **Local model with Ollama** (nothing leaves the laptop): `docker compose --profile local-llm up --build`,
-  then `docker compose exec ollama ollama pull qwen2.5:7b`.
-- **Cloud**: Groq, OpenAI or DeepSeek — set `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
-
-The agents' control flow is identical for every provider; only the "brain" changes. Every model
-answer is validated (quotes must appear verbatim in the source, fields must parse), and a bad
-answer ends that task as Failed rather than producing an unsupported finding.
-
-### Tests
+`LLM_PROVIDER=mock` swaps the model for deterministic heuristics so the automated tests and CI run
+without a network or key. It is not used for the demo.
 
 ```bash
-cd backend && ../.venv/Scripts/python -m pytest -q
+cd backend && ../.venv/Scripts/python -m pytest -q          # 36 tests, about 10 s
 ```
 
-## Demo script (about 5 minutes)
+### Re-run the real-model evaluation
 
-1. **Dashboard**: the five agents and their roles.
-2. **New assessment**: Harbour Bean Café, both supplier contracts (coffee + cleaning), `demo://harbourbean`, then Submit.
+```bash
+cd backend && ../.venv/Scripts/python scripts/real_llm_check.py
+```
+
+It runs the demo scenarios on the configured model, compares every agent's findings with the
+expected ones and records failed or rejected calls with their latency. Each run is archived in
+`docs/evaluation/runs/`.
+
+## Demo script (about 6 minutes)
+
+1. **Dashboard**: the five agents and their roles; the header shows the live model.
+2. **New assessment**: Harbour Bean Café, the Bondi Roasters supply agreement, `demo://harbourbean`, then Submit.
 3. **Case page**: watch the live activity stream (Server-Sent Events):
-   - the Manager's LLM plan with a reason per agent (decision-making);
-   - Policy Agent: relevant award change kept; WA mining and 20+ employee rules discarded with reasons (perception);
-   - Contract Agent: C01 missing termination, C02 "promptly", C03 30 vs 60 days, F3 conflict with the Payment Times rule;
-   - Cybersecurity Agent: trackers without consent, privacy notice gaps;
+   - the Manager's plan, with the model's reason for each agent (decision-making);
+   - Policy Agent: real regulator publications — Payday Super, right to disconnect, automated-decision
+     privacy rules, gift cards, price displays, unfair contract terms — each matched to the café's own
+     policy section; the Scams Prevention Framework (banks, telcos) and WGEA reporting (100+ employees)
+     are discarded with the reason (perception and screening);
+   - Contract Agent: C01 missing termination clause, C02 "promptly", C03 30 vs 60 days, and F3 the
+     supplier-only price-change clause against the unfair contract terms rule;
+   - Cybersecurity Agent: trackers without consent, privacy-notice gaps, missing CSP header;
    - Risk Agent ranks by severity then ease; the Manager escalates (legally sensitive, high impact).
    - **Ranked risks** tab: the severity × effort matrix and the equal-priority notes;
-   - **Findings & sources** tab: the clauses each contract yielded (the cleaning contract is clean, which is
-     still not a compliance certificate) and what the website scanner actually observed.
-4. **LLM trace** tab: every prompt, input and output, with latency.
-5. Approve as the reviewer, so the case is **Released**, then Export PDF report (R3).
+   - **Findings & sources** tab: every finding with its verbatim quote and a link to the regulator page.
+4. **LLM trace** tab: every prompt, input and output from the course model, with latency.
+5. Approve as the reviewer so the case is **Released**, then **Download PDF report** (R3).
 6. **Koala Threads** with `demo://koalathreads`: the Manager asks for a missing privacy contact (A1);
    provide it, and the expired certificate raises an **urgent** W01.
 7. Try `https://google.com` as the website: the scanner refuses an unverified domain (NFR S01).
 8. **Policy monitor**: tick "Simulate outage" on OAIC and run the cycle three times: Unreachable, then
-   Suspended, with a red operator notice. Upload an internal policy (.docx/.pdf works) to see it used next cycle.
+   Suspended, with a red operator notice.
+
+## Data used in the demo
+
+- **Regulator publications** (`backend/data/regulatory_feed.json`): verbatim excerpts captured on
+  28 Oct 2026 from the official pages of the Fair Work Ombudsman, OAIC, ACCC, ASIC and WGEA, each with
+  its URL. Setting `REGULATORY_RSS` makes the Policy Agent poll live RSS/Atom feeds instead.
+- **Businesses and their documents** (`backend/data/profiles.json`, `backend/data/documents/`): two
+  sample small businesses with their own supplier contracts and internal policies, written by the
+  team as test inputs. Owners upload their own `.txt`, `.docx` or `.pdf` documents in the UI.
+- **Websites**: `demo://` sites are local copies so the scan is repeatable; the scanner also checks real
+  sites over HTTPS (e.g. `https://example.com`, listed as an authorised domain).
 
 ## Repository layout
 
@@ -87,16 +121,16 @@ cd backend && ../.venv/Scripts/python -m pytest -q
 backend/
   app/agents/      one file per agent + base.py (AIWorker and ports, Figure G1a)
   app/models/      Pydantic data classes (Figures G1b, T4, P4)
-  app/llm/         LLMClient interface, OpenAI-compatible client, offline mock
-  app/services/    store, event bus (SSE), regulatory feed, web observer, scheduler, report
+  app/llm/         LLMClient interface, OpenAI-compatible client, offline mock for tests
+  app/services/    store, event bus (SSE), regulatory feed, web observer, scheduler, reports
   app/main.py      REST API
-  data/            demo businesses, contracts, policies, regulatory feed, fixture websites
+  data/            sample businesses, documents, regulator publications, fixture websites
+  scripts/         real-model evaluation
   tests/
 frontend/          React + TypeScript + Vite
-docs/              architecture and traceability, agile process
+docs/              architecture and traceability, evaluation, technologies, agile process
 ```
 
-**Team members: start with [docs/team-guide.md](docs/team-guide.md)** — what's built and what each of us finishes.
-
-See [docs/architecture.md](docs/architecture.md) for how each Stage 1 model maps to code and
-[CONTRIBUTING.md](CONTRIBUTING.md) for the team workflow.
+**Team members: start with [docs/team-guide.md](docs/team-guide.md).**
+See [docs/architecture.md](docs/architecture.md) for how each Stage 1 model maps to code,
+[docs/agile.md](docs/agile.md) for the sprints and [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.

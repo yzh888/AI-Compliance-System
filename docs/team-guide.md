@@ -30,35 +30,30 @@ Every agent file has the same three parts:
    `await self.llm.complete_json(task, system, payload)`, **validates** the JSON it gets back,
    and calls `self.emit(case_id, stage, message)` so the UI shows progress.
 3. **Mock handlers** (`@mock_handler("task.name")`, bottom of the file): offline heuristics that
-   answer when `LLM_PROVIDER=mock`. They keep the demo working without internet.
+   answer when `LLM_PROVIDER=mock`. They keep the automated tests and CI working without a network.
 
 Rules (also in CONTRIBUTING.md): always return a result object (never raise out of the agent), every
 quote must pass `quote_in_source`, report absences with a checked scope, keep the mock working.
 
-To try a real model, create `backend/.env`:
-
-```
-LLM_PROVIDER=openai
-LLM_BASE_URL=https://api.groq.com/openai/v1
-LLM_API_KEY=<your free Groq key from console.groq.com>
-LLM_MODEL=llama-3.3-70b-versatile
-```
+To run on the course model, copy `.env.example` to `backend/.env`, put your own course API key in
+`LLM_API_KEY`, and connect to the university network or VPN. The mock (`LLM_PROVIDER=mock`) is for
+the automated tests only.
 
 Run a case and open the **LLM trace** tab to see exactly what your prompt sent and got back.
 
 ## 3. Your details to finish
 
-The demo is already complete with the offline mock: every "Must" below that changes the UI or the
-flow has been built (marked **Done**, so you know what's there and can explain it in the demo).
-What's left for each owner is mainly **running your agent on a real model and tuning its prompts**,
-plus the optional extras. Search the code for `TODO(<your first name>)`, e.g. `TODO(Yusi)`.
+Every item that changes the UI or the flow has been built (marked **Done**, so you know what's
+there and can explain it in the demo).
+Every agent now runs on the course model (28 Oct). What is left for each owner: check your agent's
+output in a real run, be ready to explain it in the demo, and the optional extras. Search the code for `TODO(<your first name>)`, e.g. `TODO(Yusi)`.
 
 ### Yusi Wang: Compliance Manager (`agents/manager.py`, `models/case.py`)
 - **Done** Conflict detection (UC-01 7a): `_conflicts()` escalates when the Policy Agent rates a policy up to
   date but another agent raised an issue on the same topic.
 - **Done** "More information" loop: the form lets the owner edit the contact email and data purposes, pick or
   upload contracts, and change the website, then resumes from step 2.
-- **Must** Tune `PLAN_SYSTEM` and `BRIEFING_SYSTEM` with a real model; check the plan reasons read well in the demo.
+- **Done (28 Oct)** Runs end to end on the course model; the prompts and the reading of model output were adjusted from measured runs ([evaluation.md](evaluation.md)). After any prompt change, re-run `scripts/real_llm_check.py`.
 - **Nice** Persist cases across restarts (swap `services/store.py` to SQLite).
 
 ### XINYU MAO: Contract Agent (`agents/contract.py`, `models/contract.py`)
@@ -66,31 +61,30 @@ plus the optional extras. Search the code for `TODO(<your first name>)`, e.g. `T
 - **Done** Clean demo contract `sparkle_cleaning_agreement.txt`: all six clauses present, no issues, and the
   report still says "not a compliance certificate".
 - **Done** Upload of `.txt`, `.md`, `.docx` and `.pdf` (`services/ingestion.py`; scanned PDFs are rejected with a reason).
-- **Must** Tune `EXTRACT_SYSTEM` and `CHECK_SYSTEM` with a real model on all three contracts; quotes must
-  come back verbatim (the validator rejects anything else).
+- **Done (28 Oct)** Runs end to end on the course model; the prompts and the reading of model output were adjusted from measured runs ([evaluation.md](evaluation.md)). After any prompt change, re-run `scripts/real_llm_check.py`.
 
 ### Alex: Cybersecurity Agent (`agents/cyber.py`, `models/scan.py`, `services/web_observer.py`)
 - **Done** Real scan tested: `https://example.com` (a verified café domain) completes with a live TLS check
   and reports "No privacy notice found".
 - **Done** The scanner's observation (certificate, trackers, consent banner, privacy notice) is shown on the case page.
 - **Done** W03 findings now carry verbatim quotes from the privacy notice.
-- **Must** Tune `PRIVACY_SYSTEM` with a real model.
-- **Nice** Security headers check (HSTS, CSP) as part of W01; proper ownership verification (DNS TXT record).
+- **Done (28 Oct)** Runs end to end on the course model; the prompts and the reading of model output were adjusted from measured runs ([evaluation.md](evaluation.md)). After any prompt change, re-run `scripts/real_llm_check.py`.
+- **Done** Security headers check (HSTS, CSP) as part of W01.
+- **Nice** Proper ownership verification (DNS TXT record).
 
 ### ZIHAO YAN: Policy Agent (`agents/policy.py`, `models/policy.py`, `services/regulatory_feed.py`)
 - **Done** Upload internal policy documents on the Policy monitor page.
 - **Done** Operator notification when a source is Suspended (red banner on the Policy page, badge in the nav).
 - **Done** Retry of failed assessments next cycle (UC P02 A2).
-- **Must** Tune `EXTRACT_SYSTEM` / `IMPACT_SYSTEM` / `SUGGEST_SYSTEM` with a real model.
-- **Nice** `HttpRegulatoryFeed`: poll one real regulator RSS feed behind the same interface.
+- **Done (28 Oct)** Runs end to end on the course model; the prompts and the reading of model output were adjusted from measured runs ([evaluation.md](evaluation.md)). After any prompt change, re-run `scripts/real_llm_check.py`.
+- **Done** `HttpRegulatoryFeed` polls real RSS/Atom feeds (`REGULATORY_RSS`); the demo data are verbatim excerpts from five official regulators.
 
 ### Sharon: Risk Analysis Agent (`agents/risk.py`, `models/risk.py`, `services/report.py`)
 - **Done** Professional report (R3): summary figures, ranked risks with evidence quotes, checked scope,
   limitations, review history and disclaimer; released cases only.
 - **Done** Equal-priority disclosure shown on each risk (NFR R01) and a severity × effort matrix on the case page.
-- **Must** Tune `SCORE_SYSTEM` and `ACTION_SYSTEM` with a real model; scores must stay within 1–3 and every
-  action must reference a supplied finding (the validator enforces this).
-- **Nice** Generate a real PDF file (e.g. `reportlab`) instead of the browser's Save as PDF.
+- **Done (28 Oct)** Runs end to end on the course model; the prompts and the reading of model output were adjusted from measured runs ([evaluation.md](evaluation.md)). After any prompt change, re-run `scripts/real_llm_check.py`.
+- **Done** Real PDF download (`/report.pdf`, ReportLab); scoring and actions run in batches of four for the course model.
 
 ## 4. Shared tasks (everyone)
 

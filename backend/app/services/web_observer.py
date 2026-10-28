@@ -28,6 +28,8 @@ TRACKER_PATTERNS = {
     "TikTok Pixel": r"analytics\.tiktok\.com",
 }
 CONSENT_PATTERNS = r"cookie[- ]?consent|cookiebot|onetrust|accept (all )?cookies|cookie banner"
+# W01 hardening headers read from the normal home-page response (nothing is probed).
+SECURITY_HEADERS = ("strict-transport-security", "content-security-policy")
 
 
 class ObservationError(Exception):
@@ -67,6 +69,8 @@ def _observe_fixture(site: str) -> Observation:
                        f"demo://{site}/privacy" if privacy.exists() else None)
     obs.certificate_host_match = meta["host_match"]
     obs.certificate_valid_until = meta["valid_until"]
+    if "headers" in meta:
+        obs.security_headers = {k.lower(): v for k, v in meta["headers"].items()}
     return obs
 
 
@@ -86,6 +90,7 @@ async def _observe_http(endpoint: str) -> Observation:
         raise ObservationError(f"could not load {url}: {exc}") from exc
     obs = observe_html(home.text, privacy_html, privacy_url)
     obs.certificate_host_match, obs.certificate_valid_until = host_match, valid_until
+    obs.security_headers = {k.lower(): v for k, v in home.headers.items() if k.lower() in SECURITY_HEADERS}
     return obs
 
 

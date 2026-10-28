@@ -70,7 +70,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
           {c.status === "PendingInformation" && <InformationPanel c={c} onDone={load} />}
           {c.status === "PendingHumanReview" && <ReviewPanel c={c} onDone={load} />}
           {c.status === "Released" && (
-            <Card title="Released to the owner" actions={<a className="button" href={api.reportUrl(c.case_id)} target="_blank">Export PDF report</a>}>
+            <Card title="Released to the owner" actions={<><a className="button" href={api.reportPdfUrl(c.case_id)}>Download PDF report</a>{" "}<a className="button" href={api.reportUrl(c.case_id)} target="_blank">Print view</a></>}>
               <p>These results passed the Manager's release rules{c.decisions.length ? " and were approved by a human reviewer" : ""}.
                 An empty or short list is not a certificate of legal compliance.</p>
             </Card>
@@ -238,7 +238,7 @@ function FindingRow({ f }: { f: Finding }) {
       <p>{f.description}</p>
       {f.suggestion && <p className="suggestion">💡 {f.suggestion}</p>}
       {f.evidence.filter((e) => e.quote).map((e, i) => (
-        <blockquote key={i}>“{e.quote}” <cite>— {e.source}{e.reference ? `, ${e.reference}` : ""}</cite></blockquote>
+        <blockquote key={i}>“{e.quote}” <cite>— {e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.source}</a> : e.source}{e.reference ? `, ${e.reference}` : ""}</cite></blockquote>
       ))}
       {f.checked_scope && <p className="muted small">Checked: {f.checked_scope}</p>}
     </div>

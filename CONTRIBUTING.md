@@ -29,4 +29,7 @@ Shared files (`models/common.py`, `agents/base.py`, `llm/`) change only after te
 2. Validate every model answer: quotes must be in the source (`evidence.quote_in_source`), fields must parse.
 3. Report absences with a checked scope; an empty result is never a compliance certificate.
 4. Emit progress with `self.emit(case_id, stage, message)` so the demo shows what the agent is doing.
-5. Keep the offline mock handler (`@mock_handler`) working, so the demo runs without a network.
+5. Keep the offline mock handler (`@mock_handler`) working, so the tests and CI run without a network.
+   The demo itself runs on the course model.
+6. After changing a prompt or how model output is read, run `scripts/real_llm_check.py` on the course
+   model and add the run to `docs/evaluation.md`.

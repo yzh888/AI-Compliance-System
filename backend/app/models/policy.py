@@ -50,6 +50,7 @@ class RegulatoryChange(BaseModel):
                              description="Applicability conditions extracted by the LLM")
     status: ChangeStatus = ChangeStatus.DETECTED
     discard_reason: Optional[str] = None
+    url: Optional[str] = Field(None, description="Page of the regulator publication this change came from")
     detected_at: datetime = Field(default_factory=now)
 
 
