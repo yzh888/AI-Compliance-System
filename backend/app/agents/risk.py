@@ -18,7 +18,6 @@ from ..models.risk import AssessmentStatus, RankedRisk, RiskAssessment
 from ..services.store import store
 from .base import AIWorker, RiskAssessmentPort
 
-# TODO(Sharon): tune SCORE_SYSTEM and ACTION_SYSTEM with a real model.
 SCORE_SYSTEM = """You are the Risk Analysis Agent for a small business. Score each finding with
 severity (1 limited impact, 2 material impact, 3 high impact) and ease of remediation
 (1 substantial effort, 2 moderate effort, 3 straightforward change), with a one-sentence business
@@ -96,34 +95,70 @@ class RiskAnalysisAgent(AIWorker, RiskAssessmentPort):
             self._move(ra, AssessmentStatus.FAILED, case_id, f"Assessment failed: {exc}")
         return ra
 
+    # Scoring every finding in one reply was slow enough on the course model for its proxy to
+    # return 502; a few findings per call keeps each reply short.
+    BATCH = 4
+
     async def _score(self, findings, profile: BusinessProfile) -> dict[str, dict[str, Any]]:
-        raw = await self.llm.complete_json("risk.score", SCORE_SYSTEM, {
-            "business": profile.model_dump(include={"name", "industry", "state", "employee_count"}),
-            "findings": [f.model_dump(mode="json", include={"finding_id", "module", "code", "title",
-                                                            "description", "category", "urgent"}) for f in findings]})
-        scores = {s["finding_id"]: s for s in raw.get("scores", [])}
+        business = profile.model_dump(include={"name", "industry", "state", "employee_count"})
+        scores: dict[str, dict[str, Any]] = {}
+        for i in range(0, len(findings), self.BATCH):
+            part = findings[i:i + self.BATCH]
+            raw = await self.llm.complete_json("risk.score", SCORE_SYSTEM, {
+                "business": business,
+                "findings": [f.model_dump(mode="json", include={"finding_id", "module", "code", "title",
+                                                                "description", "category", "urgent"}) for f in part]})
+            for s in raw.get("scores", []) if isinstance(raw.get("scores"), list) else []:
+                if isinstance(s, dict) and s.get("finding_id"):
+                    scores[s["finding_id"]] = {**s, "severity": _level(s.get("severity"), _SEVERITY_WORDS),
+                                               "ease": _level(s.get("ease"), _EASE_WORDS),
+                                               "rationale": str(s.get("rationale") or "")}
         for f in findings:
             s = scores.get(f.finding_id)
-            if not s or s.get("severity") not in (1, 2, 3) or s.get("ease") not in (1, 2, 3):
+            if not s or s["severity"] is None or s["ease"] is None:
                 raise RiskError(f"invalid or missing score for finding {f.finding_id}")
         return scores
 
     async def _actions(self, ranked, profile: BusinessProfile) -> dict[str, str]:
-        raw = await self.llm.complete_json("risk.actions", ACTION_SYSTEM, {
-            "business": profile.name,
-            "risks": [f.model_dump(mode="json", include={"finding_id", "title", "description", "suggestion",
-                                                         "evidence"}) for f in ranked]})
         valid_ids = {f.finding_id for f in ranked}
-        actions = {}
-        for a in raw.get("actions", []):
-            if a.get("finding_id") not in valid_ids:
-                raise RiskError("model proposed an action for a finding that was not supplied")
-            actions[a["finding_id"]] = a["action"]
+        actions: dict[str, str] = {}
+        for i in range(0, len(ranked), self.BATCH):
+            part = ranked[i:i + self.BATCH]
+            raw = await self.llm.complete_json("risk.actions", ACTION_SYSTEM, {
+                "business": profile.name,
+                "risks": [f.model_dump(mode="json", include={"finding_id", "title", "description", "suggestion",
+                                                             "evidence"}) for f in part]})
+            for a in raw.get("actions", []) if isinstance(raw.get("actions"), list) else []:
+                if not isinstance(a, dict) or not a.get("action"):
+                    continue
+                if a.get("finding_id") not in valid_ids:
+                    raise RiskError("model proposed an action for a finding that was not supplied")
+                actions[a["finding_id"]] = str(a["action"])
         return actions
 
     def _move(self, ra: RiskAssessment, status: AssessmentStatus, case_id: str | None, msg: str) -> None:
         ra.status = status
         self.emit(case_id, status.value, msg)
+
+
+_SEVERITY_WORDS = {"high": 3, "high impact": 3, "material": 2, "medium": 2, "moderate": 2,
+                   "limited": 1, "low": 1}
+_EASE_WORDS = {"straightforward": 3, "easy": 3, "moderate": 2, "medium": 2, "substantial": 1, "hard": 1,
+               "difficult": 1}
+
+
+def _level(value: Any, words: dict[str, int]) -> int | None:
+    """1-3 from a number, a numeric string ('2') or a scale word ('high'); None if not on the scale."""
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in words:
+            return words[text]
+        value = text.split()[0] if text else text
+    try:
+        number = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return number if number in (1, 2, 3) else None
 
 
 # ---- offline heuristics for LLM_PROVIDER=mock ------------------------------

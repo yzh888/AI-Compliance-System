@@ -199,5 +199,34 @@ def test_contract_agent_tolerates_loosely_formatted_model_output():
     assert clauses["parties"].status == ClauseStatus.UNCERTAIN and clauses["parties"].quote is None
     rules = {i.rule: i for i in task.result.issues}
     assert set(rules) == {"C01", "C02"}                 # C03 had an unsupported quote
-    assert rules["C02"].confidence == 0.9 and rules["C01"].related_clauses[0].value == "term"
+    assert rules["C02"].confidence == 0.9 and rules["C01"].related_clauses[0].value == "termination"
     assert any("C03" in n for n in task.result.limitations)
+
+
+def test_risk_scores_in_batches_and_reads_scale_words():
+    from app.agents.risk import RiskAnalysisAgent, _level, _SEVERITY_WORDS
+    from app.models.common import Finding, FindingBatch, Module, SourceOutcome, SourceStatus
+
+    assert _level("high", _SEVERITY_WORDS) == 3 and _level("2", _SEVERITY_WORDS) == 2
+    assert _level(5, _SEVERITY_WORDS) is None and _level("severe-ish", _SEVERITY_WORDS) is None
+
+    calls = []
+
+    class Wordy(LLMClient):
+        model_name = "wordy"
+
+        async def _complete(self, task, system, payload):
+            calls.append((task, len(payload.get("findings") or payload.get("risks"))))
+            if task == "risk.score":
+                return {"scores": [{"finding_id": f["finding_id"], "severity": "high", "ease": "2",
+                                    "rationale": "r"} for f in payload["findings"]]}
+            return {"actions": [{"finding_id": r["finding_id"], "action": "do it"} for r in payload["risks"]]}
+
+    findings = [Finding(module=Module.CONTRACT, code=f"C0{i % 3 + 1}", title=f"t{i}", description="d",
+                        category="contract", confidence=0.9) for i in range(9)]
+    batch = FindingBatch(case_id="c", selected_modules=[Module.CONTRACT], outcomes=[SourceOutcome(module=Module.CONTRACT,
+                                                              status=SourceStatus.COMPLETED, findings=findings)])
+    ra = asyncio.run(RiskAnalysisAgent(Wordy()).assess(batch, _profile()))
+    assert ra.status.value == "Completed" and len(ra.ranked_risks) == 9
+    assert all(r.severity == 3 and r.ease == 2 and r.action == "do it" for r in ra.ranked_risks)
+    assert [n for t, n in calls if t == "risk.score"] == [4, 4, 1]

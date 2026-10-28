@@ -223,6 +223,14 @@ def _clause_from_model(item: Any) -> ContractClause | None:
                           section=_text(item.get("section")), quote=_text(item.get("quote")))
 
 
+def _related(rule: str, item: dict, related: Any) -> list[ClauseType]:
+    types = list(dict.fromkeys(t for t in map(_clause_type, [related] if isinstance(related, str) else related) if t))
+    # C01 is about a missing termination clause even when the model points at the TERM section.
+    if rule == "C01" and "terminat" in str(item.get("explanation", "")).lower():
+        types = [ClauseType.TERMINATION] + [t for t in types if t != ClauseType.TERMINATION]
+    return types
+
+
 def _issue_from_model(item: Any) -> ContractIssue | None:
     if not isinstance(item, dict):
         return None
@@ -240,8 +248,7 @@ def _issue_from_model(item: Any) -> ContractIssue | None:
             explanation=_text(item.get("explanation")) or _text(item.get("description")) or rule,
             section=_text(item.get("section")), quote=_text(item.get("quote")),
             extra_quotes=[q for q in ([extra] if isinstance(extra, str) else extra) if isinstance(q, str) and q],
-            related_clauses=list(dict.fromkeys(t for t in map(_clause_type,
-                                 [related] if isinstance(related, str) else related) if t)),
+            related_clauses=_related(rule, item, related),
             confidence=to_confidence(item.get("confidence"), 0.7))
     except (TypeError, ValueError):
         return None
