@@ -30,7 +30,10 @@ pre { background: #0f1720; color: #d6e2f0; padding: 10px; border-radius: 8px; ov
 .topbar nav { display: flex; gap: 4px; flex: 1; }
 .topbar nav a { color: #c7d0dd; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 14px; }
 .topbar nav a.active, .topbar nav a:hover { background: #253045; color: #fff; }
-.model { font-size: 12px; color: #9fb0c8; font-family: ui-monospace, monospace; }
+.model { font-size: 12px; font-family: ui-monospace, monospace; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.model-live { color: #d1fae5; background: #065f46; }
+.model-live::before { content: "● "; color: #34d399; }
+.model-mock { color: #fff; background: #b91c1c; font-weight: 700; }
 main { max-width: 1280px; margin: 0 auto; padding: 24px; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
