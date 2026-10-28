@@ -54,8 +54,9 @@ cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
 **3. Check** — open http://localhost:8000. The header shows `openai · campus-qwen`; the same is
-returned by http://localhost:8000/api/health. On start-up the Policy Agent runs its first
-monitoring cycle against the regulator publications (about one minute on the course model).
+returned by http://localhost:8000/api/health. On start-up the Policy Agent reads the regulator
+publications in the background (about 1.5 minutes on the course model); the app can be used
+meanwhile. A full café assessment then takes about 2.5 minutes (evaluation.md, run 12).
 
 **If the course model is unreachable on the day**, any OpenAI-compatible model works by changing
 three lines in `.env` (examples in `.env.example`, e.g. Gemini). Nothing else changes.

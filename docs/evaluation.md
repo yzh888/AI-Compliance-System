@@ -97,9 +97,36 @@ appeared on real data.
 Tests added for each change (`tests/test_performance.py`): the concurrency cap, contract batches in
 flight together, one extraction per publication for two businesses, and a clause-less change kept.
 
-## Run 12: after the changes
+## Run 12: after the changes (17:01)
 
-*Results are added from `docs/evaluation/runs/` after the run.*
+Same four scenarios, same real regulator data, same course model.
+
+| Scenario | Run 11 | Run 12 |
+|---|---|---|
+| Policy cycle (café) | 10 calls; 1 change recorded | 20 calls, 0 failed, **90.5 s**; all 8 publications recorded: 6 warnings (right to disconnect, Payday Super, APP 1 automated decisions, gift cards, total price, unfair contract terms), 2 correctly discarded (Scams Prevention Framework: banks and telcos only; WGEA: 100+ employees) |
+| Café full assessment | C01–C03, W01–W03, AFFECTED; **F3 missing** | 16 calls, 0 failed, **142.5 s**; C01, C02, C03, **F3**, W01, W02, W03, AFFECTED, NO_POLICY: every expected code; escalated for human review |
+| Clean contract | released | 6 calls, 0 failed, 28.3 s; no issues, released |
+| Koala Threads | 15 calls (8 of them repeated extractions) | 19 calls, 0 failed, 50.2 s; **0 extraction calls** (shared with the café); escalated |
+| **All four scenarios** | **508.2 s**, 41 calls | **311.5 s (−39 %)**, 61 calls, 0 failed |
+
+The second run did more work in less time: 8 recorded changes instead of 1, and 6 policy
+warnings each with an assessment and a suggestion.
+
+What the timings show:
+
+- **Policy cycle.** In parallel, each extraction call took longer on the shared server (mean 34.2 s,
+  up from 16.4 s), but the 8 calls overlapped. The whole cycle, including 12 assessment and
+  suggestion calls, took 90.5 s; the 8 extractions alone took 131 s when run one after another.
+- **Café assessment.** Contract extraction (3 calls of about 27 s), C01–C03 with F3, and the website
+  scan now overlap. The case finishes in 142.5 s. In run 10 it took 278.7 s, including about 58 s of
+  bulletin extraction that is now done by the start-up cycle; even without that, it is about 35 %
+  faster, while running 4 risk batches for the larger set of findings.
+- **Shared extraction.** The second business made no extraction calls.
+
+**What this means for the demo.** After `docker compose up`, the start-up Policy cycle reads the
+publications in the background, for about 1.5 minutes, while the dashboard is shown. A café
+assessment then takes about 2.5 minutes on the course model, which leaves time inside the 12-minute
+slot for the review, the PDF and the other demo steps.
 
 ## Limits of this evaluation
 
