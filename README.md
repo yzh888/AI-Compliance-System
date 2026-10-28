@@ -68,7 +68,7 @@ three lines in `.env` (examples in `.env.example`, e.g. Gemini). Nothing else ch
 without a network or key. It is not used for the demo.
 
 ```bash
-cd backend && ../.venv/Scripts/python -m pytest -q          # 36 tests, about 10 s
+cd backend && ../.venv/Scripts/python -m pytest -q          # 37 tests, about 10 s
 ```
 
 ### Re-run the real-model evaluation
