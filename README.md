@@ -81,6 +81,19 @@ It runs the demo scenarios on the configured model, compares every agent's findi
 expected ones and records failed or rejected calls with their latency. Each run is archived in
 `docs/evaluation/runs/`.
 
+## Packaging the Canvas submission
+
+Build the zip from git so that `.env` files (which hold API keys), `node_modules` and `.venv` are
+never included:
+
+```bash
+git checkout main && git pull origin main
+git archive --format=zip -o ../ELEC5620_Group1_source.zip main
+unzip -l ../ELEC5620_Group1_source.zip | grep -i env     # must list only .env.example
+```
+
+Do not zip the project folder by hand.
+
 ## Demo script (about 6 minutes)
 
 1. **Dashboard**: the five agents and their roles; the header shows the live model.
