@@ -13,6 +13,7 @@ date it happened and the date it was logged.
 | Week of 19–23 Oct | Planning discussions: tech stack, task split, implementation approach, GitHub repo and Jira agreed. Coding blocked waiting for LLM API access | SCRUM-41, SCRUM-42 (logged 26 Oct) |
 | 26 Oct (Mon) | Jira backlog and two sprints created. Sprint 1 started. Framework, all five agents, UI, Docker and CI built and merged in four PRs | Jira, PR #1–#4, CI runs #1–#4 |
 | 28 Oct | Sprint 1 continues: every agent run end to end on the course model; ten measured runs, each followed by a fix; course feedback (Ed #93, #95, read on 28 Oct) moved the demo from the mock to the course model and from invented to real regulator data | SCRUM-46 – 56, [evaluation.md](evaluation.md) |
+| 28 Oct (evening) | Sprint 1 review: Docker rehearsal on the course model, then fixes from what it showed | SCRUM-57, PR #6 – #7 |
 | 29 Oct – 1 Nov | Sprint 2: integration polish, clean-download test, rehearsal, contribution statement, Canvas upload | Sprint 2 in Jira |
 
 ## Sprints
@@ -39,8 +40,11 @@ date it happened and the date it was logged.
 The chart is drawn from the created and resolved timestamps of the 39 Sprint 1 issues in Jira
 (epics excluded). Two things it shows honestly: work was closed in two batches (the framework PRs on
 26 Oct and the real-model work on 28 Oct) rather than steadily, and the scope rose by six issues on
-28 Oct when the real-model runs uncovered new work. Seven issues stay open into Sprint 2; each has its
-remaining Definition-of-Done check written on it (SCRUM-12, 15, 25, 29, 33, 35, 36).
+28 Oct when the real-model runs uncovered new work. At the Sprint 1 review SCRUM-25 (a PDF test was
+added), SCRUM-33 (built from scratch and run on the course model) and SCRUM-36 were closed. Four
+issues move to Sprint 2 because their remaining Definition-of-Done check needs the whole group:
+SCRUM-12 (every member runs it), SCRUM-15 (a failing test turns CI red), SCRUM-29 (two-profile
+priority check) and SCRUM-35 (each member presents their part).
 
 ## Adapting to change and impediments
 
@@ -62,24 +66,39 @@ remaining Definition-of-Done check written on it (SCRUM-12, 15, 25, 29, 33, 35, 
 | 26 Oct | Self-review of the code against the Stage 1 use cases | Retry bug fixed (SCRUM-45); conflict detection added (SCRUM-44) |
 | 28 Oct | Course staff answers on Ed (#93, #95) | Demo on the course model; real regulator data (SCRUM-51, SCRUM-23) |
 | 28 Oct | Ten measured runs on the course model ([evaluation.md](evaluation.md)) | Batching, reasoning switch, tolerant reading of model output, de-duplication; from no complete café run to 28 of 28 calls succeeding (SCRUM-52 – 54) |
-| Sprint 1 review (28 Oct) | Team review of the real-model demo | *fill in after the review* |
+| Sprint 1 review (28 Oct) | Docker rehearsal of the real-model demo | A full run took about 4.5 min → parallel model calls (−39 %, run 12); real data left F3 empty → clause-less changes kept; "0 new change(s)" read as if the Policy Agent found nothing → clearer cycle message; a stale `.env` ran the mock without anyone noticing → green/red model indicator in the header (SCRUM-57, PR #6 – #7) |
 | Sprint 2 review (1 Nov) | Rehearsal from a clean download | *fill in after the rehearsal* |
 
 ## Retrospectives
 
-Hold these at the end of each sprint and write down what the group actually said.
-Points worth discussing in Sprint 1:
-
-- Planning happened a week before Jira was set up, so early decisions were only recorded afterwards.
-- The API wait blocked coding for a week; the mock removed that dependency.
-- Most of the framework landed in one day, so reviews were concentrated at the end.
-
 ### Sprint 1 (28 Oct)
-- Went well:
-- To improve:
-- Action for Sprint 2:
+
+**Went well**
+- The shared framework landed on day one (26 Oct), so every agent could be run end to end from the
+  start, and the offline mock removed the week-long wait for API access.
+- Measuring every real-model run and changing one thing at a time turned each failure into a fix
+  and a regression test: no complete café run in runs 2–9, all expected findings in run 12.
+- Switching to real regulator data early exposed a bug the invented data had hidden (rules without
+  clause numbers), with three days left to fix it.
+
+**To improve**
+- Planning happened a week before Jira was set up, so early decisions were only recorded afterwards.
+- Most of the implementation was done by one member in two large batches (26 and 28 Oct); reviews
+  were concentrated at the end and the other owners had little time with their own agent's code.
+- The course answers on Ed (#93, #95) were posted on 26 Oct but only read on 28 Oct.
+- The first Docker rehearsal ran in the development folder with an old `.env` and silently used the
+  mock; it was only noticed because the Policy cycle finished too fast.
+
+**Actions for Sprint 2**
+- Every member clones the repository, runs it on the course model and checks their own agent's
+  part; changes go through a PR (SCRUM-12).
+- Rehearse from the exact Canvas zip on a member's machine that has never run the project (SCRUM-34).
+- Each member presents their own agent in the demo and knows the course-model fallback (SCRUM-35).
+- Check Ed daily until the demo.
 
 ### Sprint 2 (1 Nov)
+
+*Hold at the end of Sprint 2 and write down what the group actually said.*
 - Went well:
 - To improve:
 
