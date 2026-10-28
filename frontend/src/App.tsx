@@ -29,10 +29,12 @@ const NAV = [
 
 export default function App() {
   const route = useRoute();
-  const [model, setModel] = useState("");
+  const [model, setModel] = useState<{ label: string; mock: boolean } | null>(null);
   const [unread, setUnread] = useState(0);
   useEffect(() => {
-    api.health().then((h) => setModel(`${h.llm_provider} · ${h.model}`)).catch(() => setModel("backend offline"));
+    api.health()
+      .then((h) => setModel({ label: `Model: ${h.model}`, mock: h.llm_provider === "mock" }))
+      .catch(() => setModel({ label: "Backend offline", mock: true }));
     const poll = () => api.notifications().then((n) => setUnread(n.filter((x) => !x.read).length)).catch(() => {});
     poll();
     const timer = setInterval(poll, 5000);
@@ -59,7 +61,13 @@ export default function App() {
             </a>
           ))}
         </nav>
-        <span className="model" title="LLM provider in use">{model}</span>
+        {model && (
+          <span className={`model ${model.mock ? "model-mock" : "model-live"}`}
+                title={model.mock ? "Offline mock for tests only: set LLM_PROVIDER=openai in .env"
+                                  : "The agents are running on this language model"}>
+            {model.mock ? "Offline mock (tests only)" : model.label}
+          </span>
+        )}
       </header>
       <main>{page}</main>
     </div>

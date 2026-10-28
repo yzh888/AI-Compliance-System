@@ -53,8 +53,9 @@ python -m venv .venv
 cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
-**3. Check** — open http://localhost:8000. The header shows `openai · campus-qwen`; the same is
-returned by http://localhost:8000/api/health. On start-up the Policy Agent reads the regulator
+**3. Check** — open http://localhost:8000. The top-right of the header shows a green
+**Model: campus-qwen**; a red **Offline mock (tests only)** means `.env` is missing or still says
+`LLM_PROVIDER=mock`. The same is returned by http://localhost:8000/api/health. On start-up the Policy Agent reads the regulator
 publications in the background (about 1.5 minutes on the course model); the app can be used
 meanwhile. A full café assessment then takes about 2.5 minutes (evaluation.md, run 12).
 
