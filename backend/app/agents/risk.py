@@ -8,6 +8,7 @@ Severity 1 limited / 2 material / 3 high impact; ease 1 substantial / 2 moderate
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from ..config import settings
@@ -102,12 +103,14 @@ class RiskAnalysisAgent(AIWorker, RiskAssessmentPort):
     async def _score(self, findings, profile: BusinessProfile) -> dict[str, dict[str, Any]]:
         business = profile.model_dump(include={"name", "industry", "state", "employee_count"})
         scores: dict[str, dict[str, Any]] = {}
-        for i in range(0, len(findings), self.BATCH):
-            part = findings[i:i + self.BATCH]
-            raw = await self.llm.complete_json("risk.score", SCORE_SYSTEM, {
+        replies = await asyncio.gather(*[  # batches are independent: send them in parallel
+            self.llm.complete_json("risk.score", SCORE_SYSTEM, {
                 "business": business,
                 "findings": [f.model_dump(mode="json", include={"finding_id", "module", "code", "title",
-                                                                "description", "category", "urgent"}) for f in part]})
+                                                                "description", "category", "urgent"})
+                             for f in findings[i:i + self.BATCH]]})
+            for i in range(0, len(findings), self.BATCH)])
+        for raw in replies:
             for s in raw.get("scores", []) if isinstance(raw.get("scores"), list) else []:
                 if isinstance(s, dict) and s.get("finding_id"):
                     scores[s["finding_id"]] = {**s, "severity": _level(s.get("severity"), _SEVERITY_WORDS),
@@ -122,12 +125,13 @@ class RiskAnalysisAgent(AIWorker, RiskAssessmentPort):
     async def _actions(self, ranked, profile: BusinessProfile) -> dict[str, str]:
         valid_ids = {f.finding_id for f in ranked}
         actions: dict[str, str] = {}
-        for i in range(0, len(ranked), self.BATCH):
-            part = ranked[i:i + self.BATCH]
-            raw = await self.llm.complete_json("risk.actions", ACTION_SYSTEM, {
+        replies = await asyncio.gather(*[
+            self.llm.complete_json("risk.actions", ACTION_SYSTEM, {
                 "business": profile.name,
                 "risks": [f.model_dump(mode="json", include={"finding_id", "title", "description", "suggestion",
-                                                             "evidence"}) for f in part]})
+                                                             "evidence"}) for f in ranked[i:i + self.BATCH]]})
+            for i in range(0, len(ranked), self.BATCH)])
+        for raw in replies:
             for a in raw.get("actions", []) if isinstance(raw.get("actions"), list) else []:
                 if not isinstance(a, dict) or not a.get("action"):
                     continue

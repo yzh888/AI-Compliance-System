@@ -119,9 +119,12 @@ async def run_policy() -> dict:
     warnings = [w for w in store.warnings.values() if w.business_id == "biz_cafe"]
     return {
         "scenario": "policy_cycle_cafe",
-        "cycle": short(cycle.model_dump(mode="json") if hasattr(cycle, "model_dump") else cycle, 600),
+        "cycle": {"sources_checked": cycle.sources_checked, "unreachable": cycle.unreachable_sources,
+                  "new_changes": len(cycle.new_changes), "warnings": len(cycle.warnings),
+                  "limitations": cycle.limitations},
         "change_status": dict(Counter(c.status.value for c in changes)),
-        "changes": [{"title": c.title, "status": c.status.value} for c in changes],
+        "changes": [{"title": c.title, "topic": c.topic, "status": c.status.value,
+                     "discard_reason": c.discard_reason} for c in changes],
         "warnings": [{"impact": w.impact, "confidence": w.confidence, "review_recommended": w.review_recommended,
                       "suggestion": short(w.suggestion or "", 200)} for w in warnings],
         "mock_reference": "Mining Award + WHS representatives Discarded; Hospitality Sunday loading -> AFFECTED "
@@ -142,14 +145,20 @@ async def main(only: str | None, out: str, scenario: str | None = None) -> dict:
               "base_url": settings.llm_base_url, "results": []}
     if only in (None, "policy"):
         print("Running Policy Agent cycle …", flush=True)
-        report["results"].append(await run_policy())
+        t0 = time.time()
+        result = await run_policy()
+        result["seconds"] = round(time.time() - t0, 1)
+        report["results"].append(result)
         save(report, out)  # keep partial results if a later scenario fails
     if only in (None, "cases"):
         for name, request, info, expected in SCENARIOS:
             if scenario and name != scenario:
                 continue
             print(f"Running {name} …", flush=True)
-            report["results"].append(await run_case(name, request, info, expected))
+            t0 = time.time()
+            result = await run_case(name, request, info, expected)
+            result["seconds"] = round(time.time() - t0, 1)
+            report["results"].append(result)
             save(report, out)
     return report
 
@@ -179,7 +188,8 @@ if __name__ == "__main__":
     for r in rep["results"]:
         errors = sum(len(t["errors"]) for t in r["llm_calls"].values())
         calls = sum(t["calls"] for t in r["llm_calls"].values())
-        line = f"- {r['scenario']}: {r.get('status', r.get('change_status'))}, {calls} LLM calls, {errors} failed"
+        line = (f"- {r['scenario']}: {r.get('status', r.get('change_status'))}, {calls} LLM calls, "
+                f"{errors} failed, {r.get('seconds')} s")
         for o in r.get("outcomes", []):
             if o["missing_vs_mock"] or o["extra_vs_mock"] or o["status"] != "completed":
                 line += f"\n    {o['module']}: {o['status']} missing={o['missing_vs_mock']} extra={o['extra_vs_mock']}"

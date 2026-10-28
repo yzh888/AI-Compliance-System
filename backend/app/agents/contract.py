@@ -8,6 +8,7 @@ Flow (Figure T2): review(documentId) -> Validating -> Extracting (UC T01)
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 
@@ -76,17 +77,19 @@ class ContractAgent(AIWorker, ContractReviewPort):
             clauses = await self.extract(doc.text, notes)
 
             self._move(task, TaskStatus.CHECKING, case_id, "Checking clauses against C01-C03")
-            issues = await self._check(doc.text, clauses, notes)
+            # C01-C03 and the optional F3 comparison both only need the clauses: run them together.
+            compare = settings.contract_policy_compare_enabled and self.policy_port
+            check_job = self._check(doc.text, clauses, notes)
+            if compare:
+                issues, (mismatches, note) = await asyncio.gather(
+                    check_job, self._compare_with_policy(doc.text, clauses, doc.business_id))
+            else:
+                issues, mismatches, note = await check_job, [], "F3 policy comparison was not performed."
+            issues += mismatches
             limitations = [f"Checked the whole text of {doc.filename} ({len(doc.text.split())} words) "
                            "against C01-C03 only; this is not legal advice.", *notes]
-
-            if settings.contract_policy_compare_enabled and self.policy_port:
-                mismatches, note = await self._compare_with_policy(doc.text, clauses, doc.business_id)
-                issues += mismatches
-                if note:
-                    limitations.append(note)
-            else:
-                limitations.append("F3 policy comparison was not performed.")
+            if note:
+                limitations.append(note)
 
             task.result = ReviewResult(document_id=document_id, clauses=clauses, issues=issues,
                                        limitations=limitations)
@@ -106,10 +109,13 @@ class ContractAgent(AIWorker, ContractReviewPort):
     async def extract(self, text: str, notes: list[str] | None = None) -> list[ContractClause]:
         notes = notes if notes is not None else []
         clauses: list[ContractClause] = []
-        for batch in self.EXTRACT_BATCHES:
+        # The three batches are independent, so they are sent in parallel (results kept in order).
+        replies = await asyncio.gather(*[
+            self.llm.complete_json("contract.extract", EXTRACT_SYSTEM,
+                                   {"clause_types": [ct.value for ct in batch], "text": text})
+            for batch in self.EXTRACT_BATCHES])
+        for batch, raw in zip(self.EXTRACT_BATCHES, replies):
             wanted = [ct.value for ct in batch]
-            raw = await self.llm.complete_json("contract.extract", EXTRACT_SYSTEM,
-                                               {"clause_types": wanted, "text": text})
             items = raw.get("clauses")
             if not isinstance(items, list):
                 raise ContractError("extraction: model output has no 'clauses' list")

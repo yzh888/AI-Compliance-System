@@ -11,14 +11,17 @@ log = logging.getLogger("scheduler")
 
 
 async def policy_cycle_loop(policy_agent, interval_s: int) -> None:
+    async def one(business_id: str) -> None:
+        try:
+            cycle = await policy_agent.run_cycle(business_id)
+            log.info("policy cycle %s for %s: %d new change(s), %d warning(s)",
+                     cycle.cycle_id, business_id, len(cycle.new_changes), len(cycle.warnings))
+        except Exception:  # one business failing must not stop the others
+            log.exception("policy cycle failed for %s", business_id)
+
     while True:
-        for business_id in list(store.profiles):
-            try:
-                cycle = await policy_agent.run_cycle(business_id)
-                log.info("policy cycle %s for %s: %d new change(s), %d warning(s)",
-                         cycle.cycle_id, business_id, len(cycle.new_changes), len(cycle.warnings))
-            except Exception:  # one business failing must not stop the others
-                log.exception("policy cycle failed for %s", business_id)
+        # Runs in the background: the web app is usable while the first cycle is still running.
+        await asyncio.gather(*[one(b) for b in list(store.profiles)])
         if interval_s <= 0:
             return
         await asyncio.sleep(interval_s)

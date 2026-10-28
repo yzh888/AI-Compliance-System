@@ -1,0 +1,16 @@
+# Keep the build context small: Docker installs its own dependencies.
+.git
+.github
+**/node_modules
+**/.venv
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+frontend/dist
+docs
+*.md
+# Secrets are passed at run time through env_file, never baked into the image.
+.env
+backend/.env
+backend/real_llm_report.json

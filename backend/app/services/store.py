@@ -34,6 +34,7 @@ class Store:
         self.cycles: dict[str, MonitoringCycle] = {}
         # (business_id, source_id, bulletin_id) already extracted, so later cycles skip them
         self.processed_bulletins: set[tuple[str, str, str]] = set()
+        self.bulletin_extracts: dict[tuple[str, str], list] = {}  # (source, bulletin) -> model's changes
         self.llm_traces: dict[str, list[LLMCall]] = {}
         self.notifications: list[dict] = []
 

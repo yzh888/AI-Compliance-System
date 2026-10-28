@@ -73,6 +73,7 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         self.feed = feed
         self.profiles = profiles
         self._locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._inflight: dict[tuple[str, str], asyncio.Task] = {}  # bulletin extractions in progress
 
     # ---- UC P01 --------------------------------------------------------
     async def run_cycle(self, business_id: str, case_id: str | None = None) -> MonitoringCycle:
@@ -87,11 +88,13 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         self.emit(case_id, "CycleStarted", f"Monitoring cycle for {profile.name}")
 
         # UC P02 A2: assessments that failed last cycle went back to Detected; retry them first.
-        for change in [c for c in store.changes.values()
-                       if c.business_id == business_id and c.status == ChangeStatus.DETECTED]:
+        retry = [c for c in store.changes.values()
+                 if c.business_id == business_id and c.status == ChangeStatus.DETECTED]
+        for change in retry:
             self.emit(case_id, "Retrying", f"{change.title}: assessment failed last cycle")
-            await self._screen_and_assess(change, profile, cycle, case_id)
+        await asyncio.gather(*[self._screen_and_assess(c, profile, cycle, case_id) for c in retry])
 
+        pending: list[tuple[RegulatorySource, dict]] = []
         for source in self._sources_for(profile):
             try:
                 bulletins = await self.feed.fetch_updates(source.source_id, None)
@@ -101,20 +104,27 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
                 continue
             source.state, source.consecutive_failures, source.last_checked = SourceState.ACTIVE, 0, now()
             cycle.sources_checked.append(source.source_id)
-            for bulletin in bulletins:
-                seen_key = (business_id, source.source_id, str(bulletin.get("id")))
-                if seen_key in store.processed_bulletins:
-                    continue  # extracted in an earlier cycle; its changes are already recorded
-                extracted = await self._extract(source, bulletin, business_id, cycle)
-                if extracted is None:
-                    continue  # extraction failed: try this bulletin again next cycle
-                store.processed_bulletins.add(seen_key)
-                for change in extracted:
-                    if store.find_change(business_id, change.source_id, change.clause, change.version):
-                        continue  # de-duplicated by source, clause and version
-                    store.changes[change.change_id] = change
-                    cycle.new_changes.append(change.change_id)
-                    await self._screen_and_assess(change, profile, cycle, case_id)
+            # Bulletins extracted in an earlier cycle are skipped; their changes are already recorded.
+            pending += [(source, b) for b in bulletins
+                        if (business_id, source.source_id, str(b.get("id"))) not in store.processed_bulletins]
+
+        # Every bulletin is read independently, so the extractions run in parallel; the results
+        # are then recorded in feed order so de-duplication stays deterministic.
+        if pending:
+            self.emit(case_id, "Extracting", f"Reading {len(pending)} new publication(s)")
+        extracted = await asyncio.gather(*[self._extract(s, b, business_id, cycle) for s, b in pending])
+        fresh: list[RegulatoryChange] = []
+        for (source, bulletin), changes in zip(pending, extracted):
+            if changes is None:
+                continue  # extraction failed: try this bulletin again next cycle
+            store.processed_bulletins.add((business_id, source.source_id, str(bulletin.get("id"))))
+            for change in changes:
+                if store.find_change(business_id, change.source_id, change.clause, change.version):
+                    continue  # de-duplicated by source, clause and version
+                store.changes[change.change_id] = change
+                cycle.new_changes.append(change.change_id)
+                fresh.append(change)
+        await asyncio.gather(*[self._screen_and_assess(c, profile, cycle, case_id) for c in fresh])
 
         cycle.finished_at = now()
         self.emit(case_id, "CycleCompleted",
@@ -139,26 +149,43 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
 
     async def _extract(self, source: RegulatorySource, bulletin: dict, business_id: str,
                        cycle: MonitoringCycle) -> list[RegulatoryChange] | None:
+        key = (source.source_id, str(bulletin.get("id")))
         try:
-            raw = await self.llm.complete_json("policy.extract_changes", EXTRACT_SYSTEM,
-                                               {"source": source.name, "bulletin": bulletin})
-            candidates = raw["changes"]
+            candidates = await self._extract_raw(key, source, bulletin)
         except (LLMError, KeyError, TypeError) as exc:
             cycle.limitations.append(f"{bulletin.get('id')}: extraction failed ({exc}); no change recorded.")
             return None
         changes = []
         for c in candidates:
-            if not quote_in_source(c.get("quotation"), bulletin["text"]):
+            if not isinstance(c, dict) or not quote_in_source(c.get("quotation"), bulletin["text"]):
                 cycle.limitations.append(f"{bulletin.get('id')}: quotation did not match the source; ignored.")
                 continue
             try:
-                changes.append(RegulatoryChange(business_id=business_id, source_id=source.source_id,
-                                                version=c.get("version") or bulletin["id"],
-                                                url=bulletin.get("url"),
-                                                **{k: v for k, v in c.items() if k not in ("version", "url")}))
-            except ValueError as exc:
+                changes.append(_change_from_model(c, business_id, source, bulletin))
+            except (TypeError, ValueError) as exc:
                 cycle.limitations.append(f"{bulletin.get('id')}: invalid change fields ({exc}).")
         return changes
+
+    async def _extract_raw(self, key: tuple[str, str], source: RegulatorySource, bulletin: dict) -> list:
+        """What a bulletin says does not depend on the business, so each bulletin is sent to the
+        model once and the answer is shared by every business (and by concurrent cycles)."""
+        if key in store.bulletin_extracts:
+            return store.bulletin_extracts[key]
+        task = self._inflight.get(key)
+        if task is None:
+            task = asyncio.ensure_future(self._call_extract(key, source, bulletin))
+            self._inflight[key] = task
+            task.add_done_callback(lambda _t, k=key: self._inflight.pop(k, None))
+        return await task
+
+    async def _call_extract(self, key: tuple[str, str], source: RegulatorySource, bulletin: dict) -> list:
+        raw = await self.llm.complete_json("policy.extract_changes", EXTRACT_SYSTEM,
+                                           {"source": source.name, "bulletin": bulletin})
+        candidates = raw["changes"]
+        if not isinstance(candidates, list):
+            raise TypeError("model output has no 'changes' list")
+        store.bulletin_extracts[key] = candidates
+        return candidates
 
     async def _screen_and_assess(self, change: RegulatoryChange, profile: BusinessProfile,
                                  cycle: MonitoringCycle, case_id: str | None) -> None:
@@ -238,6 +265,30 @@ class PolicyAgent(AIWorker, PolicyMonitorPort):
         return [c for c in store.changes.values()
                 if c.business_id == business_id and c.topic == topic
                 and c.status in (ChangeStatus.WARNING_ISSUED, ChangeStatus.UP_TO_DATE)]
+
+
+def _change_from_model(c: dict, business_id: str, source: RegulatorySource, bulletin: dict) -> RegulatoryChange:
+    """Tolerant reading of one extracted change. Real regulator pages rarely number their rules,
+    so a missing clause becomes 'general' instead of discarding the whole change."""
+    topic = str(c.get("topic") or "").strip().lower()
+    if topic not in TOPIC_KEYWORDS:
+        text = f"{c.get('title', '')} {c.get('quotation', '')} {bulletin.get('title', '')}".lower()
+        topic = next((t for t, kws in TOPIC_KEYWORDS.items() if any(k in text for k in kws)), topic or "other")
+    applies = dict(c.get("applies_to")) if isinstance(c.get("applies_to"), dict) else {}
+    for k in ("states", "industries"):
+        value = applies.get(k)
+        applies[k] = [str(v) for v in value] if isinstance(value, list) and value else \
+            [value] if isinstance(value, str) and value else ["ALL"]
+    try:
+        applies["min_employees"] = int(applies["min_employees"]) if applies.get("min_employees") else None
+    except (TypeError, ValueError):
+        applies["min_employees"] = None
+    return RegulatoryChange(
+        business_id=business_id, source_id=source.source_id, url=bulletin.get("url"),
+        title=str(c.get("title") or bulletin.get("title") or "Regulatory update"),
+        clause=str(c.get("clause") or "general"), version=str(c.get("version") or bulletin["id"]),
+        effective_date=_date(str(c["effective_date"])) if c.get("effective_date") else None,
+        quotation=c["quotation"], topic=topic, applies_to=applies)
 
 
 def relevance_reason(change: RegulatoryChange, profile: BusinessProfile) -> str | None:

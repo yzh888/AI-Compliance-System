@@ -63,7 +63,41 @@ NO_POLICY policy warnings.
 ## Real regulator data (run 11)
 
 After run 10 the invented demo bulletins were replaced with verbatim excerpts from official regulator
-pages (Fair Work Ombudsman, OAIC, ACCC, ASIC, WGEA). Run 11 repeats all scenarios on this data.
+pages (Fair Work Ombudsman, OAIC, ACCC, ASIC, WGEA). Run 11 (16:41, all four scenarios, 508.2 s)
+repeated every scenario on this data.
+
+| Scenario | Calls | Result |
+|---|---|---|
+| Policy cycle (café) | 10, 0 failed | Only 1 of the 8 publications produced a recorded change (APP 1 automated decisions → AFFECTED, with suggestion) |
+| Café full assessment | 11, 0 failed | C01, C02, C03, W01, W02, W03 and the APP 1 warning found; **F3 missing**; escalated for human review |
+| Clean contract | 5, 0 failed | No issues, released |
+| Koala Threads (missing information) | 15, 0 failed | Asked for the privacy contact, then NO_POLICY warning and W01; escalated |
+
+**Diagnosis.** Every call succeeded, but the cycle's limitations showed the changes being rejected
+when they were recorded: real regulator pages rarely number their rules, so the model returned
+`clause: null` and the strict model check discarded the whole change. Without the ACCC unfair
+contract terms rule on record the Contract Agent had nothing to compare against, which is why F3 was
+missing. The invented bulletins used in runs 1–10 always had clause numbers, so the problem only
+appeared on real data.
+
+**Changes after run 11.**
+- Extracted changes are read field by field: a missing clause becomes `general`, a missing title is
+  taken from the publication, topics and scope fields are normalised, an unreadable date is left
+  empty. A change is only dropped when its quotation is not verbatim.
+- The run 11 timings showed where the time went: 8 publications × 16.4 s read one after another
+  (131 s), the three contract batches one after another (70 s), and the website scan waiting for the
+  Policy cycle. Independent calls now run in parallel, at most `LLM_MAX_CONCURRENCY` (default 4) at a
+  time so the shared course server is not flooded: publications, contract batches, C01–C03 checking
+  together with F3, risk batches, and the website scan alongside the Policy cycle.
+- A publication says the same thing to every business, so it is sent to the model once and the
+  answer is shared by all businesses (the Koala Threads scenario repeated all 8 extraction calls).
+- The start-up monitoring cycle runs the businesses in parallel in the background; the web app can be
+  used straight away.
+
+Tests added for each change (`tests/test_performance.py`): the concurrency cap, contract batches in
+flight together, one extraction per publication for two businesses, and a clause-less change kept.
+
+## Run 12: after the changes
 
 *Results are added from `docs/evaluation/runs/` after the run.*
 

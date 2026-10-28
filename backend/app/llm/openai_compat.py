@@ -14,7 +14,7 @@ from .client import LLMClient, LLMError, build_user_message
 
 class OpenAICompatClient(LLMClient):
     def __init__(self, base_url: str, api_key: str, model: str, timeout_s: float = 60,
-                 disable_thinking: bool = False, max_tokens: int = 0,
+                 disable_thinking: bool = False, max_tokens: int = 0, max_concurrency: int = 4,
                  transport: httpx.AsyncBaseTransport | None = None):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -23,8 +23,13 @@ class OpenAICompatClient(LLMClient):
         self.disable_thinking = disable_thinking
         self.max_tokens = max_tokens
         self.transport = transport  # tests inject a mock transport
+        self._slots = asyncio.Semaphore(max(1, max_concurrency))  # cap on parallel requests
 
     async def _complete(self, task: str, system: str, payload: dict[str, Any]) -> dict[str, Any]:
+        async with self._slots:
+            return await self._complete_one(task, system, payload)
+
+    async def _complete_one(self, task: str, system: str, payload: dict[str, Any]) -> dict[str, Any]:
         body = {
             "model": self.model_name,
             "temperature": 0.1,

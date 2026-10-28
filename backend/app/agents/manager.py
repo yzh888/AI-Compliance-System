@@ -127,16 +127,20 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
         for step in case.plan:
             self.emit(cid, "Planned", f"{step.module.value}: {step.reason}")
 
-        # Step 4: Policy outcomes first (they are context for the Contract Agent's F3),
-        # then the other selected specialists in parallel
+        # Step 4: the website scan does not depend on anything, so it starts at once; the
+        # Contract Agent waits for the Policy outcome because its F3 check uses the policy rules.
         modules = {s.module for s in case.plan}
-        outcomes = [await self._policy_outcome(profile, cid)] if Module.POLICY in modules else []
-        jobs = []
-        if Module.CONTRACT in modules:
-            jobs += [self._contract_outcome(d, cid) for d in req.document_ids]
-        if Module.CYBER in modules:
-            jobs.append(self._cyber_outcome(req.website, profile, cid))
-        case.outcomes = outcomes + list(await asyncio.gather(*jobs))
+
+        async def policy_then_contracts() -> list[SourceOutcome]:
+            first = [await self._policy_outcome(profile, cid)] if Module.POLICY in modules else []
+            docs = req.document_ids if Module.CONTRACT in modules else []
+            return first + list(await asyncio.gather(*[self._contract_outcome(d, cid) for d in docs]))
+
+        async def cyber() -> list[SourceOutcome]:
+            return [await self._cyber_outcome(req.website, profile, cid)] if Module.CYBER in modules else []
+
+        left, right = await asyncio.gather(policy_then_contracts(), cyber())
+        case.outcomes = left + right
 
         # Step 5-6: consolidate into a FindingBatch and ask for a risk assessment
         batch = FindingBatch(case_id=cid, selected_modules=[s.module for s in case.plan], outcomes=case.outcomes)

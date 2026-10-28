@@ -41,6 +41,9 @@ class Settings:
     # and can hit the proxy's gateway timeout; the agents only need the final JSON.
     llm_disable_thinking: bool = field(default_factory=lambda: _bool("LLM_DISABLE_THINKING", False))
     llm_max_tokens: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_TOKENS", "0")))
+    # Independent model calls (contract batches, policy bulletins, risk batches) are sent in
+    # parallel, at most this many at once, so a shared course server is not flooded.
+    llm_max_concurrency: int = field(default_factory=lambda: max(1, int(os.getenv("LLM_MAX_CONCURRENCY", "4"))))
 
     # Below this confidence a finding needs human review (UC-01 7a).
     review_confidence_threshold: float = field(
