@@ -67,7 +67,7 @@ priority check) and SCRUM-35 (each member presents their part).
 | 28 Oct | Course staff answers on Ed (#93, #95) | Demo on the course model; real regulator data (SCRUM-51, SCRUM-23) |
 | 28 Oct | Ten measured runs on the course model ([evaluation.md](evaluation.md)) | Batching, reasoning switch, tolerant reading of model output, de-duplication; from no complete café run to 28 of 28 calls succeeding (SCRUM-52 – 54) |
 | Sprint 1 review (28 Oct) | Docker rehearsal of the real-model demo | A full run took about 4.5 min → parallel model calls (−39 %, run 12); real data left F3 empty → clause-less changes kept; "0 new change(s)" read as if the Policy Agent found nothing → clearer cycle message; a stale `.env` ran the mock without anyone noticing → green/red model indicator in the header (SCRUM-57, PR #6 – #7) |
-| Sprint 2 review (1 Nov) | Rehearsal from a clean download | *fill in after the rehearsal* |
+| Sprint 2 review (1 Nov) | Clean-download deployment and end-to-end test recorded Done; Jira still shows business-priority and demo-rehearsal stories In Review at sprint close | The core integration, real-model evaluation, Docker packaging and clean-install check were delivered. The Jira snapshot does not record a final group rehearsal outcome or board/burndown screenshots, so those are not claimed here | SCRUM-29, SCRUM-34, SCRUM-35 |
 
 ## Retrospectives
 
@@ -98,9 +98,23 @@ priority check) and SCRUM-35 (each member presents their part).
 
 ### Sprint 2 (1 Nov)
 
-*Hold at the end of Sprint 2 and write down what the group actually said.*
-- Went well:
-- To improve:
+**Sprint outcome**
+- The integration and demo sprint delivered the Coordinator-connected agents, dashboard, one-command Docker deployment, real course-model runs, prompt and output fixes, edge-case coverage, and evaluation evidence (SCRUM-22 – 24, SCRUM-30 – 34, SCRUM-44, SCRUM-46 – 57).
+- The clean-download submission test (SCRUM-34) is recorded Done. Jira still records SCRUM-29 (business-impact prioritisation) and SCRUM-35 (full demo rehearsal and each member's presentation) as In Review, and SCRUM-38 (contribution statement) as To Do. The sprint therefore finished with important review and submission checks still open in Jira.
+
+**Went well**
+- Testing the actual course model exposed failures that the offline mock could not show: proxy timeouts, loosely worded fields and duplicate findings. The team measured runs, fixed these issues and kept the failure modes as regression tests (SCRUM-52 – 55; [evaluation.md](evaluation.md)).
+- Real regulator excerpts and the clean-contract sample made the demo evidence more credible. The Docker workflow and clean-download check addressed the risk that a development-only setup would fail on the submission package (SCRUM-23, SCRUM-33 – 34).
+- Parallel model calls reduced the measured run time by 39%, while the real-data and model-indicator fixes made the demo clearer and safer to operate (SCRUM-57, PR #6 – #7).
+
+**To improve**
+- The first sprint concentrated implementation and review into two large batches. Sprint 2 added real-model debugging and submission work on a short deadline, leaving less room for the shared rehearsal and the outstanding Jira checks.
+- The clean-download test is recorded complete, but the Jira record does not capture the exact machine, command output or any rehearsal findings.
+
+**Lessons carried forward from both sprints**
+- Agree the interface and acceptance checks before parallel implementation; keep work in small reviewed PRs so integration problems surface earlier.
+- Use mocks for reliable CI, but validate prompts and demo behavior on the required real model with measured runs.
+- Rehearse from the exact handoff package on a clean machine early enough to fix issues, and record evidence as part of the task rather than after the deadline.
 
 ## Definition of done
 
