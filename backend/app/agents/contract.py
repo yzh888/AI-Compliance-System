@@ -14,7 +14,7 @@ from typing import Any
 
 from ..config import settings
 from ..llm import LLMClient, LLMError, mock_handler
-from ..models.common import Module
+from ..models.common import Evidence, Module
 from ..models.contract import (ClauseStatus, ClauseType, ContractClause, ContractIssue,
                                ContractReviewTask, IssueType, ReviewResult, TaskStatus)
 from ..services.store import store
@@ -176,9 +176,18 @@ class ContractAgent(AIWorker, ContractReviewPort):
             for m in raw.get("mismatches", []):
                 if not quote_in_source(m["contract_quote"], text):
                     continue
+                matched_rule = next((r for r in rules
+                                     if f"{r.title} {r.clause}" == m["rule_ref"]
+                                     and quote_in_source(m["rule_quote"], r.quotation)), None)
+                if matched_rule is None:
+                    return [], "F3: regulatory quotation or reference could not be verified; comparison omitted."
+                source = store.sources.get(matched_rule.source_id)
+                citation = Evidence(source=source.name if source else matched_rule.title,
+                                    quote=m["rule_quote"], reference=matched_rule.clause,
+                                    url=matched_rule.url or (source.url if source else None))
                 issues.append(ContractIssue(rule="F3", issue_type=IssueType.POLICY_MISMATCH,
                                             explanation=f"{m['explanation']} (rule: {m['rule_ref']})",
-                                            quote=m["contract_quote"], extra_quotes=[m["rule_quote"]],
+                                            quote=m["contract_quote"], regulatory_evidence=[citation],
                                             confidence=to_confidence(m.get("confidence")), related_clauses=[ClauseType.PAYMENT]))
             return issues, None
         except (LLMError, KeyError, ValueError) as exc:
