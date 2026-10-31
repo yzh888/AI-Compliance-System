@@ -113,6 +113,8 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
         req, cid = case.request, case.case_id
         case.status, case.outcomes, case.risk_assessment, case.review_reasons = CaseStatus.ASSESSING, [], None, []
 
+        case.plan, case.briefing = [], None
+
         # Step 2 / A1: completeness check
         self.emit(cid, "Verifying", "Checking business information and documents")
         profile = self.get_profile(req.business_id)
@@ -215,7 +217,8 @@ class ComplianceManagerAgent(AIWorker, ProfileProvider):
                        if i.issue_type == IssueType.POLICY_MISMATCH else
                        f"{i.issue_type.value.replace('_', ' ').title()}: {', '.join(c.value for c in i.related_clauses) or 'clause'}"),
                 description=i.explanation,
-                evidence=[Evidence(source=name, quote=q, reference=i.section) for q in quotes],
+                evidence=[Evidence(source=name, quote=q, reference=i.section) for q in quotes]
+                         + i.regulatory_evidence,
                 checked_scope=f"Whole text of {name}" if i.issue_type == IssueType.MISSING else None))
         return SourceOutcome(module=Module.CONTRACT, status=SourceStatus.COMPLETED, findings=findings,
                              checked_scope=f"{name}: 6 clause types, rules C01-C03",

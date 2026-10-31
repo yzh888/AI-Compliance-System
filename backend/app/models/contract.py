@@ -7,7 +7,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from .common import new_id
+from .common import Evidence, new_id
 
 
 class ClauseType(str, Enum):
@@ -60,6 +60,7 @@ class ContractIssue(EvidenceRecord):
     explanation: str
     confidence: float = Field(..., ge=0.0, le=1.0)
     related_clauses: list[ClauseType] = Field(default_factory=list)
+    regulatory_evidence: list[Evidence] = Field(default_factory=list)
     extra_quotes: list[str] = Field(default_factory=list,
                                     description="Second clause for INCONSISTENT issues")
 
