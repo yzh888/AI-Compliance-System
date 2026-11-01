@@ -1,8 +1,6 @@
-# Stage 2 Group Contribution Statement — DRAFT for the group to confirm
+# Stage 2 Group Contribution Statement
 
-**Not final.** Each member checks their own row, fills in their own work and student ID, and the
-group agrees the percentages together before anything is submitted. The facts below come from the
-git history and Jira as of 28 Oct 2026; add what happened after that.
+The facts below come from the git history and Jira.
 
 Group Number: 1
 
@@ -12,7 +10,7 @@ Percentages are left blank on purpose: the group decides them together. Each row
 
 | Assessment criterion | Yusi Wang | XINYU MAO | Alex | ZIHAO YAN | Sharon | Row total |
 |---|---|---|---|---|---|---|
-| Student ID | 540992177 | | | 550163143 | | |
+| Student ID | 540992177 |  | 550925138 | 550163143 | 560320916 | |
 | 1. Implementation of Stage 1 Requirements and Design (7 marks) | | | | | | 100% |
 | 2. Demonstrating AI Agent Capabilities (4 marks) | | | | | | 100% |
 | 3. Agile Development Experience (4 marks) | | | | | | 100% |
@@ -34,12 +32,15 @@ Percentages are left blank on purpose: the group decides them together. Each row
 **XINYU MAO** (Contract Agent)
 - Stage 1 design of the Contract Agent (AR T01–T02, F1–F3, UC T01–T02, Figures T1–T6), which the Stage 2 Contract Agent implements.
 - Took part in the planning discussions in the week of 19–23 Oct.
-- Stage 2: *[fill in, e.g. SCRUM-47]*
+- Stage 2: SCRUM-47
+  - Tuned Contract prompts (EXTRACT_SYSTEM, CHECK_SYSTEM) with real LLM
 
 **Alex** (Cybersecurity Agent)
 - Stage 1 design of the Cybersecurity Agent (AR S01, S1–S2, UC-03, Figures S1–S3), which the Stage 2 scanner implements.
 - Took part in the planning discussions in the week of 19–23 Oct.
-- Stage 2: *[fill in, e.g. SCRUM-48]*
+- Stage 2: SCRUM-48
+  - Tuned Cybersecurity prompt (PRIVACY_SYSTEM) with real LLM
+  - Verified clean end-to-end deployment with docker
 
 **ZIHAO YAN** (Policy Agent)
 - Stage 1 design of the Policy Agent (AR P01–P02, P1–P4, UC P01–P02, Figures P1–P5).
@@ -67,4 +68,5 @@ Percentages are left blank on purpose: the group decides them together. Each row
 **Sharon** (Risk Analysis Agent)
 - Stage 1 design of the Risk Analysis Agent (AR R01, R1–R3, UC-05, Figures R1–R3), which the Stage 2 Risk Agent implements.
 - Took part in the planning discussions in the week of 19–23 Oct.
-- Stage 2: *[fill in, e.g. SCRUM-50]*
+- Stage 2: SCRUM-50
+  - Tuned Risk prompts (SCORE_SYSTEM, ACTION_SYSTEM) with real LLM
