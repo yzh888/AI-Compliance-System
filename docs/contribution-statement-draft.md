@@ -21,10 +21,13 @@ Percentages are left blank on purpose: the group decides them together. Each row
 **Yusi Wang** (Compliance Manager Agent)
 - Stage 1 design of the Compliance Manager (AR M01, A1–A3, UC-01, Figures M1–M3), which the Stage 2 Manager implements.
 - Took part in the planning discussions in the week of 19–23 Oct.
-- Stage 2: SCRUM-12, SCRUM-46, SCRUM-58
-  - Verified demo and deployment
-  - Fixed F3 evidence sources and reset stale manager state
-  - Tuned Manager prompts (PLAN_SYSTEM, BRIEFING_SYSTEM) with real LLM
+- Stage 2:
+  - Deployed and tested the system locally using Docker, the university VPN and a personal course API key with campus-qwen.
+  - Verified the Manager’s planning, reviewer briefing and human-review workflow.
+  - Fixed F3 evidence attribution to preserve separate contract and regulatory sources, references and URLs.
+  - Fixed stale plans and briefings remaining when a case is reassessed.
+  - Added six regression tests; all 43 automated tests passed. Verified the F3 fix with campus-qwen.
+  - Submitted the fixes through PR #10, which was reviewed and merged (SCRUM-58).
 
 **XINYU MAO** (Contract Agent)
 - Stage 1 design of the Contract Agent (AR T01–T02, F1–F3, UC T01–T02, Figures T1–T6), which the Stage 2 Contract Agent implements.
