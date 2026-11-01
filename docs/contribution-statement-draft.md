@@ -10,7 +10,7 @@ Percentages are left blank on purpose: the group decides them together. Each row
 
 | Assessment criterion | Yusi Wang | XINYU MAO | Alex | ZIHAO YAN | Sharon | Row total |
 |---|---|---|---|---|---|---|
-| Student ID | 540992177 |  | 550925138 | 550163143 | 560320916 | |
+| Student ID | 540992177 | 540577620 | 550925138 | 550163143 | 560320916 | |
 | 1. Implementation of Stage 1 Requirements and Design (7 marks) | | | | | | 100% |
 | 2. Demonstrating AI Agent Capabilities (4 marks) | | | | | | 100% |
 | 3. Agile Development Experience (4 marks) | | | | | | 100% |
