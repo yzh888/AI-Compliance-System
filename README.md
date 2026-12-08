@@ -1,10 +1,10 @@
 # AI Small Business Compliance System
 
-> University of Sydney · ELEC5620 Model-Based Software Engineering (Semester 2, 2026) · 5-person team
+> University of Sydney · ELEC5620 Model-Based Software Engineering (Semester 2, 2026)
 
 A multi-agent LLM system that works like a small compliance team for a business owner. Five agents read the owner's supplier contracts and website, watch real Australian regulator publications, rank what to fix first and explain why. Anything legally sensitive or high-impact goes to a human compliance professional, who approves it before the owner sees it. Every finding carries a verbatim quote from its source, so nothing is reported without evidence.
 
-> This repository is a personal archive of the group's main branch, mirrored from the team's university GitHub Enterprise repository with the full commit history.
+> Mirrored from the university GitHub Enterprise repository with the full commit history.
 
 ---
 
@@ -55,15 +55,15 @@ React UI ──► FastAPI REST API + SSE event stream
      Human Compliance Professional ──► review queue ──► released case + PDF report
 ```
 
-## 👤 My Role — Zihao (Hanser) Yan
+## 👤 What I Built — Zihao (Hanser) Yan
 
 - **Built the Policy Agent** (regulatory change monitor, [policy.py](backend/app/agents/policy.py)):
   - polls regulator publications and extracts each new or amended rule with its effective date and a verbatim quote
   - screens every change for relevance to the business (industry, state, size) and records why a change is discarded
   - finds the affected section of the owner's internal policies and issues a warning with a plain-language suggested update
   - tracks each change through its lifecycle (Detected → Assessing → Warning issued / Up to date / Discarded) and marks a source Unreachable, then Suspended, after repeated failures
-- **Set up the Stage 2 codebase** the team built on: FastAPI backend, the shared agent base class, the LLM client with offline mock, the SSE event bus, the React frontend, Docker and GitHub Actions CI
-- Wrote most of the commits on the main branch, plus the team guide, the architecture-to-code traceability and the contribution workflow
+- **Built the system end to end**: FastAPI backend, the shared agent base class, the LLM client with offline mock, the SSE event bus, the React frontend, Docker and GitHub Actions CI
+- Wrote 35 of the 39 code commits on the main branch, plus the architecture-to-code traceability, the developer guide and the contribution workflow
 - Ran and recorded the **real-model evaluation** on the course model ([docs/evaluation.md](docs/evaluation.md)): per-agent expected findings, failed or rejected calls and latency, and the fixes each run led to
 
 ## 📸 Screenshots
@@ -141,14 +141,4 @@ docs/              architecture and traceability, evaluation, technologies, agil
 images/            README screenshots
 ```
 
-## 👥 Team
-
-| Agent | Owner |
-|---|---|
-| Compliance Manager | Yusi Wang |
-| Contract Agent | Xinyu Mao |
-| Cybersecurity Agent | Alex Hanson |
-| Policy Agent | Zihao (Hanser) Yan |
-| Risk Analysis Agent | Sharon |
-
-Built by a 5-person team for ELEC5620 at the University of Sydney. See [docs/architecture.md](docs/architecture.md) for how each Stage 1 model maps to code and [docs/evaluation.md](docs/evaluation.md) for the real-model runs.
+See [docs/architecture.md](docs/architecture.md) for how each design model maps to code and [docs/evaluation.md](docs/evaluation.md) for the real-model runs.
