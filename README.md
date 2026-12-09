@@ -57,13 +57,15 @@ React UI ──► FastAPI REST API + SSE event stream
 
 ## 👤 What I Built — Zihao (Hanser) Yan
 
+**Lead developer: wrote about 95% of the codebase (35 of the 39 code commits on main).**
+
+- **Built the system end to end**: FastAPI backend, the shared agent base class, the LLM client with offline mock, the SSE event bus, the React frontend, Docker and GitHub Actions CI
 - **Built the Policy Agent** (regulatory change monitor, [policy.py](backend/app/agents/policy.py)):
   - polls regulator publications and extracts each new or amended rule with its effective date and a verbatim quote
   - screens every change for relevance to the business (industry, state, size) and records why a change is discarded
   - finds the affected section of the owner's internal policies and issues a warning with a plain-language suggested update
   - tracks each change through its lifecycle (Detected → Assessing → Warning issued / Up to date / Discarded) and marks a source Unreachable, then Suspended, after repeated failures
-- **Built the system end to end**: FastAPI backend, the shared agent base class, the LLM client with offline mock, the SSE event bus, the React frontend, Docker and GitHub Actions CI
-- Wrote 35 of the 39 code commits on the main branch, plus the architecture-to-code traceability, the developer guide and the contribution workflow
+- Wrote the architecture-to-code traceability, the developer guide and the contribution workflow
 - Ran and recorded the **real-model evaluation** on the course model ([docs/evaluation.md](docs/evaluation.md)): per-agent expected findings, failed or rejected calls and latency, and the fixes each run led to
 
 ## 📸 Screenshots
@@ -96,7 +98,7 @@ Screenshots were taken in the offline mock mode (no model or API key needed), so
 ### 8. Approved and released, with the PDF report / 审核通过并发布，可下载 PDF 报告
 ![Case released](images/08-case-released.png)
 
-### 9. Policy monitor (my agent): sources, detected changes and relevance screening / 政策监控（我负责的智能体）：信息源、检测到的变化和相关性筛选
+### 9. Policy monitor: sources, detected changes and relevance screening / 政策监控：信息源、检测到的变化和相关性筛选
 ![Policy monitor](images/09-policy-monitor.png)
 
 ## 🚀 Running Locally
